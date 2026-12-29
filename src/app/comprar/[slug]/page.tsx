@@ -14,7 +14,6 @@ import {PhoneInput,ContactInput} from '@/components/contact-input';
 export const metadata: Metadata = { title: "Comprar", robots: { index: false } };
 
 const LENSES = [
-  { id: "basico", name: "Cristal básico", extra: 0, note: "Transparente, para el día a día." },
   { id: "antirreflejo", name: "Antirreflejo", extra: 10000, note: "Menos reflejos en la cara y en pantallas." },
   { id: "filtro-azul", name: "Filtro de luz azul", extra: 20000, note: "Filtra parte de la luz azul de las pantallas." },
 ];

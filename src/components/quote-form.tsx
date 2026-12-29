@@ -9,7 +9,7 @@ import { REGIONES } from "@/lib/addresses";
 import { FrameOutline } from "@/components/frame-outline";
 import {PhoneInput,ContactInput} from '@/components/contact-input';
 
-type Line = { id: string; name: string; price_clp: number | null; pair_base_price_clp?: number | null; is_sample?: boolean };
+type Line = { id: string; name: string; price_clp: number | null; pair_base_price_clp?: number | null; is_sample?: boolean; use?: "optical" | "solar" };
 
 export type QuoteAccount = { email: string; addresses: { id: string; text: string; isDefault: boolean }[] };
 
@@ -30,7 +30,7 @@ export function QuoteForm({ open, account, sessionUnavailable = false }: { open:
     (async () => {
       try {
         const { createClient } = await import("@/lib/supabase/client");
-        const { data, error } = await createClient().from("products").select("id, name, price_clp, pair_base_price_clp, is_sample").in("id", ids.split(","));
+        const { data, error } = await createClient().from("products").select("id, name, price_clp, pair_base_price_clp, is_sample, use").in("id", ids.split(","));
         if (cancelled) return;
         if (error) setLoadError(true);
         else setLines(data ?? []);
@@ -44,7 +44,7 @@ export function QuoteForm({ open, account, sessionUnavailable = false }: { open:
   }, [ids]);
 
   const byId = new Map((lines ?? []).map((l) => [l.id, l]));
-  const pricing = (l: Line) => productPrice({priceClp:l.price_clp,pairBasePriceClp:l.pair_base_price_clp});
+  const pricing = (l: Line) => productPrice({priceClp:l.price_clp,pairBasePriceClp:l.pair_base_price_clp,use:l.use});
   const complete = !loadError && selection.every(s=>{const l=byId.get(s.id);return l && pricing(l).amount !== null;});
   const total = complete ? selection.reduce((acc,s)=>acc+pricing(byId.get(s.id)!).amount!*s.quantity,0) : null;
   // Sin cuenta también se puede: quien no tiene direcciones guardadas escribe la dirección aquí mismo.

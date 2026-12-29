@@ -6,6 +6,8 @@ export const TREATMENT_CHOICES=[
  {id:'photo',name:'Fotocromático',detail:'Gris o café. Se confirma la combinación con tu receta.',swatch:'photo',extra:null},
  {id:'polar',name:'Polarizado',detail:'Cristales de sol en gris, café o verde.',swatch:'polar',extra:null},
 ] as const;
+// El básico sigue existiendo para recetas guardadas; la tienda parte desde el antirreflejo.
+export const OFFERED_TREATMENTS=TREATMENT_CHOICES.filter(t=>t.id!=='basic');
 export type TreatmentChoice=typeof TREATMENT_CHOICES[number]['id'];
 export type LensTint='gris'|'cafe'|'verde';
 export function supportedTint(choice:TreatmentChoice,tint:LensTint):LensTint {return choice==='photo'&&tint==='verde'?'gris':tint;}

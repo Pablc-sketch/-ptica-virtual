@@ -1,59 +1,100 @@
-import Image from 'next/image';
-import Link from 'next/link';
-import {Suspense} from 'react';
-import {HomeCampaigns} from '@/components/home-campaigns';
-import {ProductRail} from '@/components/product-rail';
-import {ProductCard} from '@/components/product-card';
-import {getPublishedProducts} from '@/lib/catalog';
-import {LENS_OPTIONS} from '@/lib/lens-options';
-import {clp} from '@/lib/format';
+import "./portada.css";
+import Image from "next/image";
+import Link from "next/link";
+import { cache, Suspense } from "react";
+import { FrameDuel } from "@/components/frame-duel";
+import { FrameShelf } from "@/components/frame-shelf";
+import { FrameTurn } from "@/components/frame-turn";
+import { LensJourney } from "@/components/lens-journey";
+import { Price } from "@/components/price";
+import { TryBanner } from "@/components/try-banner";
+import { getPublishedProducts } from "@/lib/catalog";
+import { PRICES } from "@/lib/store-price";
 
-const CATEGORIES=[
- {name:'Ópticos mujer',detail:'Tu marco, con los cristales de tu receta',href:'/marcos?categoria=mujer',image:'/img/cat-mujer.webp'},
- {name:'Ópticos hombre',detail:'Diseños para preparar con tu receta',href:'/marcos?categoria=hombre',image:'/img/cat-hombre.webp'},
- {name:'Lentes de sol',detail:'Cristales de sol, sin aumento',href:'/marcos?categoria=sol',image:'/img/cat-sol.webp'},
- {name:'Lentes para pantallas',detail:'Filtro azul · Sin aumento · Desde $38.000',href:'/sin-aumento',image:'/img/cat-filtro-azul.webp'},
+const WHATSAPP = "https://wa.me/56975512281";
+const PRICE_ROWS = [
+  { name: "Con tu receta", clp: PRICES.optical, text: "Marco y cristales con antirreflejo, para lejos o para cerca.", href: "/configurar" },
+  { name: "Con receta y filtro azul", clp: PRICES.blueLight, text: "Lo mismo, con filtro de luz azul en vez de antirreflejo.", href: "/configurar" },
+  { name: "Para pantallas, sin aumento", clp: PRICES.screens, text: "Marco y cristales con filtro azul. No necesitas receta.", href: "/sin-aumento" },
+  { name: "De sol", clp: PRICES.sun, text: "El par completo, con sus cristales de color y sin aumento.", href: "/marcos?categoria=sol" },
 ];
-const LENS_IMAGES=['/img/cristal-basico.webp','/img/cristal-antirreflejo.webp','/img/cristal-filtro-azul.webp'];
-const LENS_DETAIL=['Cristal transparente para el día a día.','Menos reflejos en la cara y en las pantallas.','Filtra parte de la luz azul de las pantallas.'];
-const GUIDE=[
- {id:'envios',title:'Envíos',text:'Cómo coordinamos el despacho de tus lentes a tu dirección.'},
- {id:'dp',title:'¿Qué es la DP?',text:'La distancia pupilar: qué es y por qué importa en tus lentes.'},
- {id:'receta',title:'Cómo leer tu receta',text:'ESF, CIL, EJE y ADD explicados en simple.'},
- {id:'enviar-receta',title:'Cómo enviar tu receta',text:'Súbela de forma privada desde tu cuenta o escríbenos.'},
+const STEPS = [
+  ["Elige tu marco", "Filtra por forma o color y pruébatelo en una foto."],
+  ["Manda tu receta", "Una foto o PDF desde tu cuenta. Solo la ves tú y quien la revisa."],
+  ["Confirma el total", "Revisamos la receta y te decimos precio final, envío y plazo antes de que pagues."],
+  ["Recíbelos en tu casa", "Preparamos los cristales y despachamos a tu dirección."],
 ];
+const FAQ = [
+  ["¿Y si mi receta no trae la distancia pupilar?", <>Igual puedes partir. Es la distancia entre tus pupilas y te ayudamos a obtenerla. <Link href="/guia#dp">Qué es la distancia pupilar</Link></>],
+  ["¿El precio puede subir?", "Sí, si tu graduación necesita un cristal especial. Te avisamos antes de fabricar y decides tú."],
+  ["¿Cuánto cuesta el envío?", "Se cobra aparte y depende de tu comuna. Te confirmamos el costo y el plazo junto con el total."],
+  ["¿Hacen bifocales y multifocales?", <>Sí, pero se cotizan aparte: hay que medir con el marco puesto, y eso no se puede hacer con una selfie. <a href={WHATSAPP}>Pregunta por WhatsApp</a></>],
+  ["¿Cómo pago?", <>Por ahora el pedido se cierra por WhatsApp. <a href={WHATSAPP}>Escríbenos</a></>],
+] as const;
 
-async function Products(){
- let products;
- try{products=await getPublishedProducts();}catch{return <p className="text-muted" role="status">No pudimos cargar los marcos en este momento.</p>;}
- if(!products.length)return null;
- // Llegan del más nuevo al más antiguo: los 4 primeros son "recién llegados"; con catálogo suficiente, el carrusel no los repite.
- const newest=products.slice(0,4), rail=products.length>8?products.slice(4):products;
- return <>
-  <section className="container-page home-rail-section" aria-labelledby="favoritos-title">
-   <div className="section-intro"><div><p className="eyebrow">Elegidos por el equipo</p><h2 id="favoritos-title">Favoritos de la casa.</h2></div><Link href="/marcos" className="arrow-link">Todos los marcos ↗</Link></div>
-   <ProductRail products={rail} label="Favoritos de la casa"/>
-  </section>
-  <section className="container-page home-rail-section" aria-labelledby="nuevos-title">
-   <div className="section-intro"><div><p className="eyebrow">Recién llegados</p><h2 id="nuevos-title">Lo nuevo en la tienda.</h2></div></div>
-   <div className="new-arrivals">{newest.map(p=><ProductCard key={p.id} p={p}/>)}</div>
-  </section>
- </>;
+const loadProducts = cache(getPublishedProducts);
+
+async function Duel() {
+  const products = await loadProducts().catch(() => []);
+  return products.length ? <FrameDuel products={products} /> : null;
 }
 
-export default function Home(){return <main>
- <HomeCampaigns/>
- <div className="store-benefits container-page"><span>✓ Revisión por profesionales</span><span>✓ Pruébalos en tus fotos</span><a href="https://wa.me/56975512281">✓ Atención por WhatsApp</a></div>
- <section className="container-page discovery-section" aria-labelledby="estilos-title"><div className="section-intro"><div><p className="eyebrow">Encuentra tu estilo</p><h2 id="estilos-title">Tus próximos favoritos.</h2></div></div><div className="discovery-grid">{CATEGORIES.map(c=><Link href={c.href} className="discovery-card" key={c.name}><div><Image src={c.image} alt="" fill sizes="(min-width:768px) 25vw,50vw"/></div><h3>{c.name}<span aria-hidden="true">↗</span></h3><p>{c.detail}</p></Link>)}</div></section>
- <Suspense fallback={<p className="container-page text-muted" role="status">Cargando marcos…</p>}><Products/></Suspense>
- <section className="container-page collections-section" aria-labelledby="colecciones-title">
-  <div className="section-intro"><div><p className="eyebrow">Colecciones destacadas</p><h2 id="colecciones-title">Historias para mirar.</h2></div></div>
-  <div className="collections-grid">
-   <Link href="/marcos?categoria=mujer" className="collection-card collection-art"><div className="collection-media"><Image src="/img/col-arte.webp" alt="Marco de carey sobre una escultura, imagen ambientada" fill sizes="(min-width:768px) 33vw,100vw" className="object-cover"/></div><footer><p className="eyebrow">Colección Galería</p><h3>Color con firma propia.</h3></footer></Link>
-   <Link href="/marcos?uso=solar" className="collection-card collection-split"><div className="collection-media split"><div><Image src="/img/col-verano-optico.webp" alt="Persona con lentes ópticos en verano, imagen ambientada" fill sizes="(min-width:768px) 17vw,50vw" className="object-cover"/></div><div><Image src="/img/col-verano-sol.webp" alt="Persona con lentes de sol en verano, imagen ambientada" fill sizes="(min-width:768px) 17vw,50vw" className="object-cover"/></div></div><footer><p className="eyebrow">Colección de verano</p><h3>Ópticos y de sol.</h3></footer></Link>
-   <Link href="/marcos" className="collection-card collection-essentials"><div className="collection-media"><Image src="/img/col-esenciales.webp" alt="Cuatro marcos sobre lino, imagen ambientada" fill sizes="(min-width:768px) 33vw,100vw" className="object-cover"/></div><footer><p className="eyebrow">Esenciales</p><h3>Líneas suaves para todos los días.</h3></footer></Link>
-  </div>
- </section>
- <section className="container-page price-section" aria-labelledby="precios-title"><div className="section-intro"><div><p className="eyebrow">Cristales con receta</p><h2 id="precios-title">Tu par, a tu manera.</h2></div><Link href="/cristales" className="arrow-link">Explorar tratamientos ↗</Link></div><div className="home-price-grid">{LENS_OPTIONS.map((o,i)=><Link href="/configurar" key={o.id} className="home-price-option"><div className="lens-photo"><Image src={LENS_IMAGES[i]??LENS_IMAGES[0]} alt="" fill sizes="(min-width:768px) 30vw,100vw" className="object-cover"/></div><span className="eyebrow">Marco y cristales con receta desde</span><strong>{clp(o.fromClp)}</strong><span>{o.name}<span aria-hidden="true">↗</span></span><p className="text-sm text-muted">{LENS_DETAIL[i]??o.note}</p></Link>)}</div><p className="price-footnote">El precio final depende del marco y de tu graduación. Lo confirmamos al revisar tu receta.</p><Link href="/sin-aumento" className="arrow-link mt-4">¿Sin aumento? Descubre los lentes para pantallas desde $38.000 →</Link></section>
- <section className="container-page guide-section" aria-labelledby="guia-title"><div className="section-intro"><div><p className="eyebrow">Tu primera compra</p><h2 id="guia-title">Guía para tu primera compra.</h2></div><Link href="/guia" className="arrow-link">Ver la guía ↗</Link></div><ol className="guide-grid">{GUIDE.map((g,i)=><li key={g.id}><Link href={`/guia#${g.id}`}><span className="journey-num">0{i+1}</span><h3>{g.title}</h3><p>{g.text}</p></Link></li>)}</ol></section>
- </main>;}
+async function Shelf() {
+  let products;
+  try { products = await loadProducts(); } catch { return <p className="container-page" role="status">No pudimos cargar los marcos. <Link href="/marcos">Abrir el catálogo</Link></p>; }
+  return products.length ? <FrameShelf products={products} /> : null;
+}
+
+// Destaca el primer marco que tenga modelo 3D; mientras no haya ninguno, uno con fotos de sus dos lados.
+async function Turn() {
+  const products = await loadProducts().catch(() => []);
+  const p = products.find((x) => x.modelUrl) ?? products.find((x) => x.slug === "sol-azzurra" && x.variants?.[0]?.back) ?? products.find((x) => x.variants?.[0]?.back);
+  return p ? <FrameTurn p={p} /> : null;
+}
+
+export default function Home() {
+  return (
+    <main className="portada">
+      <LensJourney />
+
+      <Suspense fallback={<div id="elige" className="duel-wait container-page" role="status">Cargando marcos…</div>}><Duel /></Suspense>
+
+      <section className="shelf-section" aria-labelledby="shelf-title">
+        <h2 id="shelf-title" className="display container-page">O míralos de a uno</h2>
+        <Suspense fallback={<div className="shelf-wait container-page" role="status">Cargando marcos…</div>}><Shelf /></Suspense>
+      </section>
+
+      <Suspense fallback={null}><Turn /></Suspense>
+
+      <TryBanner />
+
+      <section className="prices container-page" aria-labelledby="prices-title">
+        <h2 id="prices-title" className="display">Cuánto cuestan</h2>
+        <ul>
+          {PRICE_ROWS.map((r) => <li key={r.name}><Link href={r.href}><span className="prices-name">{r.name}</span><span className="prices-text">{r.text}</span><Price clp={r.clp} /></Link></li>)}
+        </ul>
+        <p className="prices-note">Son precios iniciales del par completo. El envío se cobra aparte.</p>
+      </section>
+
+      <section className="steps container-page" aria-labelledby="steps-title">
+        <h2 id="steps-title" className="display">Cómo se compra</h2>
+        <ol>{STEPS.map(([t, d]) => <li key={t}><h3>{t}</h3><p>{d}</p></li>)}</ol>
+      </section>
+
+      <section className="screens" aria-labelledby="screens-title">
+        <Image src="/products/ctx-optico-oslo-1.webp" alt="Marco Oslo negro sobre un escritorio, junto a un computador. Imagen ambientada" fill sizes="100vw" className="screens-photo" />
+        <div className="container-page screens-in">
+          <h2 id="screens-title" className="display">Todo el día frente a la pantalla</h2>
+          <p>Lentes con filtro azul y sin aumento desde $38.000. Eliges el marco y listo, sin receta.</p>
+          <Link href="/sin-aumento" className="btn">Elegir para pantallas</Link>
+        </div>
+        <span className="screens-tag">Imagen ambientada</span>
+      </section>
+
+      <section className="faq container-page" aria-labelledby="faq-title">
+        <h2 id="faq-title" className="display">Antes de comprar</h2>
+        <div>{FAQ.map(([q, a]) => <details key={q}><summary>{q}</summary><p>{a}</p></details>)}</div>
+      </section>
+    </main>
+  );
+}

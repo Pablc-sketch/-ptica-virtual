@@ -1,11 +1,14 @@
 import {Suspense} from "react";
 import type { Metadata } from "next";
 import { Manrope } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
 import { SiteShell } from "@/components/site-shell";
 
 
 const manrope = Manrope({ subsets: ["latin"], variable: "--font-global", display: "swap" });
+// Optician Sans (licencia SIL OFL, ver fonts/): letras basadas en las tablas de agudeza visual. Sin Ñ ni signo $.
+const chart = localFont({ src: "./fonts/optician-sans.woff2", variable: "--font-chart", display: "swap", weight: "400" });
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://opticaglobal.cl"),
@@ -30,7 +33,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="es-CL" className={`${manrope.variable} h-full antialiased`}>
+    <html lang="es-CL" className={`${manrope.variable} ${chart.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col">
         <a
           href="#contenido"
