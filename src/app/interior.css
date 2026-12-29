@@ -109,6 +109,7 @@ main textarea.field { border-radius:18px; }
 .screen-prescription-note { background:var(--panel); border-radius:24px; }
 
 /* Probador, selección y comparador */
+.tryon-controls,.tryon-controls fieldset { min-width:0; }
 .tryon-stage { background:var(--cielo); border:0; border-radius:28px; }
 .tryon-empty { color:#000; }
 .tryon-empty>span { display:none; }
