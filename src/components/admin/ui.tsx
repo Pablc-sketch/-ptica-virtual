@@ -18,7 +18,7 @@ const TONE: Record<OrderStatus, string> = { pending_payment: "idle", rejected: "
 export const Status = ({ s }: { s: OrderStatus }) => <span className={`pn-status pn-${TONE[s]}`}>{STATUS_LABEL[s]}</span>;
 const LEVEL: Record<StockLevel, string> = { quiebre: "bad", bajo: "act", ok: "good", sin_control: "idle" };
 export const Level = ({ l }: { l: StockLevel }) => <span className={`pn-status pn-${LEVEL[l]}`}>{LEVEL_LABEL[l]}</span>;
-export const Thumb = ({ src }: { src: string | null }) => <span className="pn-thumb">{src && <Image src={src} alt="" width={72} height={48} sizes="72px" />}</span>;
+export const Thumb = ({ src, big }: { src: string | null; big?: boolean }) => <span className="pn-thumb">{src && <Image src={src} alt="" width={big ? 360 : 72} height={big ? 240 : 48} sizes={big ? "(max-width: 600px) 90vw, 260px" : "72px"} />}</span>;
 export const Swatch = ({ v }: { v: Variant }) => <i aria-hidden="true" className="pn-swatch" style={{ background: v.hex2 ? `linear-gradient(135deg, ${v.hex} 50%, ${v.hex2} 50%)` : v.hex }} />;
 export const code = (id: string) => (id.startsWith("dddd0000") ? `E${id.slice(-4)}` : id.slice(0, 8).toUpperCase());
 export const DemoClosed = ({ children }: { children: ReactNode }) => <div className="pn-empty"><h3>No disponible en la versión de prueba</h3><p>{children}</p></div>;

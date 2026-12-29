@@ -38,6 +38,10 @@ function Camera({ view, controls }: { view: string; controls: React.RefObject<Co
   }, [view, camera, controls, invalidate, size.width, size.height]);
   return null;
 }
+/** Sin WebGL no hay visor posible: conviene decirlo así y no culpar al archivo. */
+function hasWebgl() {
+  try { const gl = document.createElement("canvas").getContext("webgl2"); gl?.getExtension("WEBGL_lose_context")?.loseContext(); return !!gl; } catch { return false; }
+}
 class Boundary extends Component<{ onError: () => void; children: ReactNode }, { failed: boolean }> {
   state = { failed: false };
   static getDerivedStateFromError() { return { failed: true }; }
@@ -46,12 +50,12 @@ class Boundary extends Component<{ onError: () => void; children: ReactNode }, {
 }
 
 export default function ModelViewer({ url, name }: { url: string; name: string }) {
-  const [view, setView] = useState("Tres cuartos"), [nonce, setNonce] = useState(0), [dark, setDark] = useState(false), [spin, setSpin] = useState(false), [state, setState] = useState<"load" | "ready" | "error">("load");
+  const [view, setView] = useState("Tres cuartos"), [nonce, setNonce] = useState(0), [dark, setDark] = useState(false), [spin, setSpin] = useState(false), [state, setState] = useState<"load" | "ready" | "error" | "nogl">(() => (hasWebgl() ? "load" : "nogl"));
   const controls = useRef<Controls | null>(null), ready = useRef(() => setState("ready"));
   return (
     <div>
       <div className="pn-view" data-bg={dark ? "oscuro" : "claro"} role="group" aria-label={`Modelo 3D de ${name}. Arrastra para girarlo.`}>
-        {state !== "error" && <Boundary onError={() => setState("error")}>
+        {(state === "load" || state === "ready") && <Boundary onError={() => setState("error")}>
           <Canvas frameloop="demand" dpr={[1, 2]} camera={{ fov: 36, near: 0.01, far: 50, position: VIEWS[view] }} onCreated={({ gl }) => gl.domElement.addEventListener("webglcontextlost", () => setState("error"))}>
             <Studio /><directionalLight position={[2, 4, 3]} intensity={0.9} />
             {/* eslint-disable-next-line react-hooks/refs -- referencia estable, solo se usa al cargar */}
@@ -59,7 +63,7 @@ export default function ModelViewer({ url, name }: { url: string; name: string }
             <OrbitControls ref={controls} makeDefault enablePan={false} minDistance={0.8} maxDistance={7} autoRotate={spin} autoRotateSpeed={1.6} />
             <Camera key={nonce} view={view} controls={controls} />
           </Canvas></Boundary>}
-        {state !== "ready" && <p className="pn-view-msg" role={state === "error" ? "alert" : "status"}>{state === "error" ? "No se pudo abrir el modelo en este equipo." : "Abriendo el modelo…"}</p>}
+        {state !== "ready" && <p className="pn-view-msg" role={state === "load" ? "status" : "alert"}>{state === "nogl" ? "Este navegador no puede mostrar 3D. Ábrelo en Chrome o Safari al día, en tu celular o computador." : state === "error" ? "No se pudo abrir el modelo. Recarga la página y prueba otra vez." : "Abriendo el modelo…"}</p>}
       </div>
       <div className="pn-view-bar">
         <div className="pn-seg" role="group" aria-label="Vista">{Object.keys(VIEWS).map((v) => <button key={v} type="button" aria-pressed={v === view} onClick={() => { setView(v); setNonce((n) => n + 1); }}>{v}</button>)}</div>

@@ -1,11 +1,11 @@
 "use client";
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { clp } from "@/lib/format";
 import type { Bucket } from "@/lib/admin/analytics";
 
 type Metric = "sales" | "margin" | "orders";
 const NAME: Record<Metric, string> = { sales: "Ventas", margin: "Margen", orders: "Pedidos" };
-const W = 720, H = 220, L = 62, B = 24, T = 14;
+const H = 220, L = 62, B = 24, T = 14;
 
 function ticks(max: number): number[] {
   if (max <= 0) return [0];
@@ -17,7 +17,15 @@ function ticks(max: number): number[] {
 const axis = (v: number, m: Metric) => (m === "orders" ? String(v) : v === 0 ? "$0" : `$${(v / 1000).toLocaleString("es-CL")} mil`);
 
 export function BarChart({ data }: { data: Bucket[] }) {
-  const [metric, setMetric] = useState<Metric>("sales"), [on, setOn] = useState<number | null>(null), id = useId();
+  const [metric, setMetric] = useState<Metric>("sales"), [on, setOn] = useState<number | null>(null), [W, setW] = useState(720), box = useRef<HTMLDivElement>(null), id = useId();
+  // El dibujo mide lo mismo que su caja: así los números del eje se leen igual en celular y computador.
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const o = new ResizeObserver(([e]) => setW(Math.max(260, Math.round(e.contentRect.width))));
+    o.observe(el);
+    return () => o.disconnect();
+  }, []);
   const show = (d: Bucket) => {
     const v = d[metric];
     if (metric === "orders") return `${v} ${v === 1 ? "pedido" : "pedidos"}`;
@@ -26,9 +34,9 @@ export function BarChart({ data }: { data: Bucket[] }) {
   };
   const marks = ticks(Math.max(...data.map((d) => d[metric] ?? 0), 0)), top = marks[marks.length - 1] || 1;
   const slot = (W - L) / data.length, bw = Math.min(24, Math.max(3, slot - 3)), y = (v: number) => T + (H - T - B) * (1 - Math.max(0, v) / top);
-  const every = Math.ceil(data.length / 7), cur = on === null ? null : data[on];
+  const every = Math.ceil(data.length / Math.max(3, Math.min(8, Math.floor((W - L) / 68)))), cur = on === null ? null : data[on];
   return (
-    <div className="pn-chart">
+    <div className="pn-chart" ref={box}>
       <div className="pn-seg" role="group" aria-label="Qué mostrar">{(Object.keys(NAME) as Metric[]).map((m) => <button key={m} type="button" aria-pressed={metric === m} onClick={() => setMetric(m)}>{NAME[m]}</button>)}</div>
       <p className="pn-chart-read" aria-live="polite">{cur ? <><strong>{show(cur)}</strong> {cur.label}</> : <>Toca una barra para ver su valor</>}</p>
       <svg viewBox={`0 0 ${W} ${H}`} role="group" aria-label={`${NAME[metric]} por período`} onPointerLeave={() => setOn(null)}>

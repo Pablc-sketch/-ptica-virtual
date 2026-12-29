@@ -42,8 +42,10 @@ export type DemoState = {
 const GENERATION_MS = 18_000;
 
 export function buildState(actions: DemoAction[], now: Date): DemoState {
-  const orders = seed.orders(now);
-  const s: DemoState = { orders, events: new Map(), products: seed.products(), stock: seed.stock(), movements: seed.movements(now, orders), settings: { ...seed.SETTINGS }, jobs: seed.jobs(now) };
+  // Los ejemplos se anclan a la hora en punto para que sus horas no se muevan entre una visita y la siguiente.
+  const base = new Date(Math.floor(now.getTime() / 3_600_000) * 3_600_000);
+  const orders = seed.orders(base);
+  const s: DemoState = { orders, events: new Map(), products: seed.products(), stock: seed.stock(), movements: seed.movements(base, orders), settings: { ...seed.SETTINGS }, jobs: seed.jobs(base) };
   for (const o of s.orders) s.events.set(o.id, seedEvents(o));
   for (const x of actions) {
     try { apply(s, x, now); } catch { /* una acción vieja que ya no calza se ignora */ }

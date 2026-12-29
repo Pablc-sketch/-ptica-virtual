@@ -54,7 +54,7 @@
 .pn-swatch { display:inline-block; width:14px; height:14px; border-radius:50%; border:1px solid #0003; vertical-align:-2px; margin-right:7px; }
 .pn-frame { display:flex; align-items:center; gap:12px; min-width:0; }
 
-.pn-chart { min-width:0; } .pn-chart-read { min-height:24px; margin:12px 0 4px; color:var(--k2); font-size:14px; } .pn-chart-read strong { color:var(--k); font-size:16px; } .pn-chart svg { width:100%; height:auto; display:block; overflow:visible; } .pn-chart text { font-size:11.5px; fill:var(--k2); } .pn-chart rect { cursor:pointer; }
+.pn-chart { min-width:0; } .pn-chart-read { min-height:24px; margin:12px 0 4px; color:var(--k2); font-size:14px; } .pn-chart-read strong { color:var(--k); font-size:16px; } .pn-chart svg { width:100%; height:auto; display:block; overflow:visible; } .pn-chart text { font-size:12px; fill:var(--k2); } .pn-chart rect { cursor:pointer; }
 .pn-grid { stroke:var(--line); stroke-width:1; } .pn-bar { fill:var(--bar); } .pn-dim { opacity:.42; }
 .pn-more { margin-top:12px; font-size:14px; } .pn-more>summary { cursor:pointer; display:inline-flex; align-items:center; min-height:40px; font-weight:600; color:var(--k2); text-decoration:underline; text-underline-offset:3px; }
 .pn-rank { display:grid; gap:13px; } .pn-rank li>div { display:flex; justify-content:space-between; gap:12px; font-size:14px; } .pn-rank span { color:var(--k2); font-variant-numeric:tabular-nums; white-space:nowrap; } .pn-rank i { display:block; height:8px; margin-top:5px; border-radius:0 4px 4px 0; background:var(--bar); min-width:3px; }
