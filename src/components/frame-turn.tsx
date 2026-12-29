@@ -26,8 +26,8 @@ export function FrameTurn({ p }: { p: CatalogProduct }) {
     <section className="turn" aria-labelledby="turn-title">
       <div className="container-page turn-in">
         <div className="turn-copy">
-          <h2 id="turn-title" className="display">Míralo por todos lados</h2>
-          <p>{p.name}{variant ? `, ${variant.name.toLowerCase()}` : ""}. {three ? "Arrástralo para girarlo y pellizca para acercarlo." : "Fíjate en las varillas y las plaquetas antes de elegir."}</p>
+          <h2 id="turn-title" className="display">Míralo por los dos lados</h2>
+          <p>{p.name}{variant ? `, ${variant.name.toLowerCase()}` : ""}. {three ? "Arrástralo para girarlo y pellizca para acercarlo." : "Así se ve por delante y por detrás."}</p>
           <Link href={`/marcos/${p.slug}`} className="btn">Ver este marco</Link>
         </div>
         <div className="turn-stage">

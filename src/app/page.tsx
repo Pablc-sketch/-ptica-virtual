@@ -19,10 +19,10 @@ const PRICE_ROWS = [
   { name: "De sol", clp: PRICES.sun, text: "El par completo, con sus cristales de color y sin aumento.", href: "/marcos?categoria=sol" },
 ];
 const STEPS = [
-  ["Elige tu marco", "Filtra por forma o color y pruébatelo en una foto."],
-  ["Manda tu receta", "Una foto o PDF desde tu cuenta. Solo la ves tú y quien la revisa."],
-  ["Confirma el total", "Revisamos la receta y te decimos precio final, envío y plazo antes de que pagues."],
-  ["Recíbelos en tu casa", "Preparamos los cristales y despachamos a tu dirección."],
+  ["Elige tu marco", "Pruébatelo en una foto si tienes dudas."],
+  ["Mándanos tu receta", "Con una foto basta. Solo la ves tú y quien la revisa."],
+  ["Te confirmamos el total", "Precio final, envío y plazo, antes de que pagues."],
+  ["Te llegan a la casa", "Preparamos tus cristales y los despachamos."],
 ];
 const FAQ = [
   ["¿Y si mi receta no trae la distancia pupilar?", <>Igual puedes partir. Es la distancia entre tus pupilas y te ayudamos a obtenerla. <Link href="/guia#dp">Qué es la distancia pupilar</Link></>],
@@ -60,7 +60,7 @@ export default function Home() {
       <Suspense fallback={<div id="elige" className="duel-wait container-page" role="status">Cargando marcos…</div>}><Duel /></Suspense>
 
       <section className="shelf-section" aria-labelledby="shelf-title">
-        <h2 id="shelf-title" className="display container-page">O míralos de a uno</h2>
+        <h2 id="shelf-title" className="display container-page">Todos los marcos</h2>
         <Suspense fallback={<div className="shelf-wait container-page" role="status">Cargando marcos…</div>}><Shelf /></Suspense>
       </section>
 
@@ -69,7 +69,7 @@ export default function Home() {
       <TryBanner />
 
       <section className="prices container-page" aria-labelledby="prices-title">
-        <h2 id="prices-title" className="display">Cuánto cuestan</h2>
+        <h2 id="prices-title" className="display">¿Cuánto cuestan?</h2>
         <ul>
           {PRICE_ROWS.map((r) => <li key={r.name}><Link href={r.href}><span className="prices-name">{r.name}</span><span className="prices-text">{r.text}</span><Price clp={r.clp} /></Link></li>)}
         </ul>
@@ -77,22 +77,22 @@ export default function Home() {
       </section>
 
       <section className="steps container-page" aria-labelledby="steps-title">
-        <h2 id="steps-title" className="display">Cómo se compra</h2>
+        <h2 id="steps-title" className="display">Cómo comprar</h2>
         <ol>{STEPS.map(([t, d]) => <li key={t}><h3>{t}</h3><p>{d}</p></li>)}</ol>
       </section>
 
       <section className="screens" aria-labelledby="screens-title">
         <Image src="/products/ctx-optico-oslo-1.webp" alt="Marco Oslo negro sobre un escritorio, junto a un computador. Imagen ambientada" fill sizes="100vw" className="screens-photo" />
         <div className="container-page screens-in">
-          <h2 id="screens-title" className="display">Todo el día frente a la pantalla</h2>
-          <p>Lentes con filtro azul y sin aumento desde $38.000. Eliges el marco y listo, sin receta.</p>
-          <Link href="/sin-aumento" className="btn">Elegir para pantallas</Link>
+          <h2 id="screens-title" className="display">¿Todo el día en el computador?</h2>
+          <p>Lentes con filtro azul, sin aumento, desde $38.000. No necesitas receta.</p>
+          <Link href="/sin-aumento" className="btn">Ver lentes para pantalla</Link>
         </div>
         <span className="screens-tag">Imagen ambientada</span>
       </section>
 
       <section className="faq container-page" aria-labelledby="faq-title">
-        <h2 id="faq-title" className="display">Antes de comprar</h2>
+        <h2 id="faq-title" className="display">Preguntas frecuentes</h2>
         <div>{FAQ.map(([q, a]) => <details key={q}><summary>{q}</summary><p>{a}</p></details>)}</div>
       </section>
     </main>

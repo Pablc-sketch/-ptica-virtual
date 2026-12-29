@@ -20,7 +20,7 @@ export function TryBanner() {
       <div className="container-page try-in">
         <div className="try-copy">
           <h2 id="try-title" className="display">Pruébatelos sin salir de tu casa</h2>
-          <p>Sube una foto o usa la cámara y mira cómo te queda cada marco. Tu foto no sale de tu teléfono.</p>
+          <p>Sube una foto o usa la cámara y mira cómo te quedan. Tu foto no se guarda ni se envía.</p>
           <Link href={`/probador?marco=${FRAMES[on].slug}`} className="btn">Probarme el {FRAMES[on].name}</Link>
         </div>
         <div className="try-stage" ref={stage}>

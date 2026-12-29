@@ -10,7 +10,7 @@ import { productPrice } from "@/lib/product-price";
 const photo = (p: CatalogProduct) => p.variants?.[0]?.front ?? p.images[0];
 const KINDS = [{ id: "optical", label: "Con receta" }, { id: "solar", label: "De sol" }] as const;
 
-// "¿Mejor uno o dos?": la pregunta del examen de la vista, para elegir marco.
+// Elegir marco como en el examen de la vista: siempre entre el 1 y el 2.
 export function FrameDuel({ products }: { products: CatalogProduct[] }) {
   const pool = (kind: string) => products.filter((p) => (kind === "solar") === (p.use === "solar"));
   const [kind, setKind] = useState<string>("optical");
@@ -33,7 +33,7 @@ export function FrameDuel({ products }: { products: CatalogProduct[] }) {
   return (
     <section className="duel" id="elige" aria-labelledby="duel-title">
       <div className="duel-head container-page">
-        <h2 id="duel-title" className="display">¿Mejor uno o dos?</h2>
+        <h2 id="duel-title" className="display">¿Cuál te gusta más?</h2>
         <div className="shelf-tabs" role="group" aria-label="Tipo de lentes">
           {KINDS.map((k) => <button key={k.id} type="button" aria-pressed={k.id === kind} onClick={() => restart(k.id)}>{k.label}</button>)}
         </div>
@@ -43,7 +43,7 @@ export function FrameDuel({ products }: { products: CatalogProduct[] }) {
           <div className="duel-disc"><Image src={photo(w).url} alt={photo(w).alt} fill sizes="(min-width:900px) 760px, 100vw" /></div>
           <div className="duel-result-copy">
             <h3 ref={result} tabIndex={-1} className="display">{w.name.split(" · ")[0]}</h3>
-            <p>Este es el tuyo. {productPrice(w).text}{w.use === "solar" ? ", el par completo." : ", con cristales y antirreflejo."}</p>
+            <p>Te quedaste con este. {productPrice(w).text}{w.use === "solar" ? ", listos para usar." : ", con marco y antirreflejo."}</p>
             <div className="duel-actions">
               {w.use === "solar" ? <Link href={`/marcos/${w.slug}`} className="btn">Ver colores y comprar</Link> : <Link href={`/cotizar-receta?marco=${w.slug}`} className="btn">Elegir mis cristales</Link>}
               <Link href={`/probador?marco=${w.slug}`} className="btn btn-ghost">Probármelo en una foto</Link>
@@ -64,8 +64,8 @@ export function FrameDuel({ products }: { products: CatalogProduct[] }) {
         </div>
       )}
       <div className="duel-foot container-page">
-        <p role="status">{w ? "Listo, ya tienes tu marco" : `Pregunta ${duel.round} de ${DUEL_ROUNDS}. Toca el que más te guste.`}</p>
-        <Link href={kind === "solar" ? "/marcos?categoria=sol" : "/marcos"}>Prefiero verlos todos</Link>
+        <p role="status">{w ? "Buena elección" : `Pregunta ${duel.round} de ${DUEL_ROUNDS}. Toca el que más te guste.`}</p>
+        <Link href={kind === "solar" ? "/marcos?categoria=sol" : "/marcos"}>Ver todos los marcos</Link>
       </div>
     </section>
   );

@@ -8,8 +8,8 @@ import { toggleFavorite, useFavorites } from "@/lib/local-store";
 import { productPrice } from "@/lib/product-price";
 
 const TABS = [
-  { id: "optical", label: "Con receta", all: "/marcos", allLabel: "Ver todos los marcos" },
-  { id: "solar", label: "De sol", all: "/marcos?categoria=sol", allLabel: "Ver todos los de sol" },
+  { id: "optical", label: "Con receta", all: "/marcos", allLabel: "Ir al catálogo" },
+  { id: "solar", label: "De sol", all: "/marcos?categoria=sol", allLabel: "Ir a los de sol" },
 ] as const;
 
 function ShelfCard({ p }: { p: CatalogProduct }) {
@@ -69,7 +69,7 @@ export function FrameShelf({ products }: { products: CatalogProduct[] }) {
       <ul className="shelf" ref={rail} key={tab.id} aria-label={tab.id === "solar" ? "Lentes de sol" : "Marcos para tu receta"}>
         {shown.map((p) => <ShelfCard key={p.id} p={p} />)}
       </ul>
-      <p className="shelf-note container-page"><Link href={tab.all}>{tab.allLabel}</Link><span>Fotos retocadas del marco. Confirmamos disponibilidad antes de que pagues.</span></p>
+      <p className="shelf-note container-page"><Link href={tab.all}>{tab.allLabel}</Link><span>Fotos retocadas. Confirmamos si queda tu color antes de que pagues.</span></p>
     </>
   );
 }
