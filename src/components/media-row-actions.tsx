@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { deleteImage, setImageVerified, setModelVerified, type ActionResult } from "@/app/admin/actions";
+import { deleteImage, setImageVerified, hideModel, type ActionResult } from "@/app/admin/actions";
 
 export function MediaRowActions({
   kind,
@@ -30,8 +30,8 @@ export function MediaRowActions({
     <div className="flex flex-col gap-1 text-sm">
       <div className="flex flex-wrap gap-2">
         <button type="button" disabled={busy} className="btn btn-ghost !min-h-11 !px-3"
-          onClick={() => run(() => (kind === "image" ? setImageVerified(imageId!, productId, !verified) : setModelVerified(productId, !verified)))}>
-          {verified ? "Quitar verificación" : "Marcar como verificada"}
+          onClick={() => run(() => (kind === "image" ? setImageVerified(imageId!, productId, !verified) : hideModel(productId)))}>
+          {kind === "model" ? "Quitar de la tienda" : verified ? "Quitar verificación" : "Marcar como verificada"}
         </button>
         {kind === "image" && (
           <button type="button" disabled={busy} className="btn btn-ghost !min-h-11 !px-3"

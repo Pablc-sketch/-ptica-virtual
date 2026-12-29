@@ -1,9 +1,11 @@
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { demoMode } from "@/lib/admin/demo-mode";
 
 async function signIn(formData: FormData) {
   "use server";
+  if (demoMode()) redirect("/admin");
   const supabase = await createClient();
   const { error } = await supabase.auth.signInWithPassword({
     email: String(formData.get("email") ?? "").trim(),
@@ -17,6 +19,7 @@ async function signIn(formData: FormData) {
 
 async function LoginForm({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   const { error } = await searchParams;
+  if (demoMode()) redirect("/admin");
   return (
     <main className="mx-auto max-w-sm p-8">
       <h1 className="mb-6 text-4xl">Óptica Global</h1><p className="mb-6 text-muted">Acceso privado de administración</p>

@@ -114,15 +114,6 @@ export async function updateVariantProcurement(productId: string, variantId: str
   redirect(`/admin/productos/${productId}?ok=C%C3%B3digo%20del%20color%20guardado`);
 }
 
-export async function setStoreOrderStatus(id: string, formData: FormData) {
-  const { supabase } = await requireAdmin();
-  const status = String(formData.get("status") ?? "");
-  if (!["paid", "ordered", "shipped", "delivered", "cancelled"].includes(status)) redirect("/admin/compras");
-  await supabase.from("store_orders").update({ status }).eq("id", id);
-  revalidatePath("/admin/compras");
-  redirect("/admin/compras");
-}
-
 export async function setProductStatus(id: string, status: "draft" | "published" | "archived") {
   const { supabase } = await requireAdmin();
   if (!["draft", "published", "archived"].includes(status)) redirect(`/admin/productos/${id}?error=Estado%20inv%C3%A1lido`);
@@ -168,23 +159,11 @@ export async function deleteImage(imageId: string, productId: string): Promise<A
   return {};
 }
 
-export async function recordModel(productId: string, path: string, sizeBytes: number): Promise<ActionResult> {
+/** Quita el modelo 3D de la tienda. Para ponerlo hay que aprobarlo en el motor 3D (panel-actions.ts). */
+export async function hideModel(productId: string): Promise<ActionResult> {
   const { supabase } = await requireAdmin();
-  if (!path.startsWith(`${productId}/`) || !/\.glb$/i.test(path) || path.includes("..")) return { error: "Ruta inválida" };
-  const { error } = await supabase
-    .from("product_models")
-    .upsert({ product_id: productId, glb_path: path, size_bytes: sizeBytes, verified: false, verified_at: null }, { onConflict: "product_id" });
-  if (error) return { error: "No se pudo registrar el modelo" };
-  return {};
-}
-
-export async function setModelVerified(productId: string, verified: boolean): Promise<ActionResult> {
-  const { supabase } = await requireAdmin();
-  const { error } = await supabase
-    .from("product_models")
-    .update({ verified, verified_at: verified ? new Date().toISOString() : null })
-    .eq("product_id", productId);
-  if (error) return { error: error.message };
+  const { error } = await supabase.from("product_models").update({ verified: false, verified_at: null }).eq("product_id", productId);
+  if (error) return { error: "No se pudo quitar el modelo" };
   revalidatePath(`/admin/productos/${productId}`);
   return {};
 }
