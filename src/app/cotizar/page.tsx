@@ -27,8 +27,8 @@ async function Gate() {
 export default function CotizarPage() {
   return (
     <main className="container-page">
-      <div className="page-heading"><div><p className="eyebrow">Un paso más cerca</p><h1>Tu selección.</h1></div><p className="heading-note">Aquí se reúnen tus próximos favoritos. El valor de los cristales y la entrega se confirma contigo.</p></div>
-      <div className="quote-layout"><Suspense fallback={<p role="status" className="text-muted">Cargando tu selección…</p>}><Gate /></Suspense><aside className="quote-note"><p className="eyebrow !mt-0">De persona a persona</p><h2>Primero, tus lentes.<br />Después, los detalles.</h2><p>Tu selección es el comienzo de una conversación. Revisamos tu receta y confirmamos el valor completo antes de cualquier pago.</p><ol><li><span>01</span>Elige tus marcos</li><li><span>02</span>Revisamos tu receta</li><li><span>03</span>Confirmamos el total y el despacho</li><li><span>04</span>Pagas con Mercado Pago y despachamos</li></ol></aside></div>
+      <div className="page-heading"><div><h1>Tu selección</h1></div><p className="heading-note">Te confirmamos los cristales, el envío y el total antes de que pagues.</p></div>
+      <div className="quote-layout"><Suspense fallback={<p role="status" className="text-muted">Cargando tu selección…</p>}><Gate /></Suspense><aside className="quote-note"><h2>No pagas nada todavía</h2><p>Revisamos tu receta y confirmamos el valor completo antes de cualquier pago.</p><ol><li><span>01</span>Elige tus marcos</li><li><span>02</span>Revisamos tu receta</li><li><span>03</span>Confirmamos el total y el despacho</li><li><span>04</span>Pagas con Mercado Pago y despachamos</li></ol></aside></div>
     </main>
   );
 }

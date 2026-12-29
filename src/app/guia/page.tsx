@@ -6,7 +6,7 @@ export const metadata: Metadata = { title: "Guía para tu primera compra", descr
 export default function GuiaPage() {
   return (
     <main className="container-page max-w-3xl py-10 md:py-14">
-      <p className="eyebrow">Tu primera compra</p>
+
       <h1 className="mb-8 text-[clamp(36px,5vw,64px)]">Guía para tu primera compra</h1>
 
       <section id="envios" className="guide-article">

@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { Manrope } from "next/font/google";
 import localFont from "next/font/local";
 import "./globals.css";
+import "./interior.css";
 import { SiteShell } from "@/components/site-shell";
 
 

@@ -52,7 +52,7 @@ function CatalogControls({ products, screen }: { products: CatalogProduct[]; scr
   if (products.length === 0) {
     return (
       <div className="catalog-empty">
-        <div><p className="eyebrow">Cada detalle, en su lugar</p><h2>Estamos preparando el catálogo</h2>
+        <div><h2>Estamos preparando el catálogo</h2>
         <p>
           Todavía no hay marcos publicados. Solo mostramos un modelo cuando tiene fotografía real
           verificada, precio confirmado y medidas. Vuelve pronto.

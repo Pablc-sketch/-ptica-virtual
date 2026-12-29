@@ -26,14 +26,14 @@ export function ProductGallery({ images: baseImages, modelUrl, name, variants = 
   const [show3d, setShow3d] = useState(false);
   const [failed, setFailed] = useState(false);
   const [zoomed,setZoomed]=useState(false);
-  const [tone,setTone]=useState('linen');
+  const [tone,setTone]=useState('naranjo');
   const router=useRouter();
   const img = images[i];
   const studio=i===0||colorUrls.has(img.url);
   const chooseImage=(idx:number)=>{setI(idx);setShow3d(false);setZoomed(false);};
   return (
     <div className="gallery-shell">
-      <div className="gallery-heading"><span className="eyebrow">El detalle hace la diferencia</span><span>{name}</span></div>
+
       <div className={`product-gallery gallery-stage stage-${tone} relative aspect-[4/3] overflow-hidden ${studio?'is-studio':'is-lifestyle'} ${zoomed?'is-zoomed':''}`}>
         {show3d && !failed && modelUrl ? (
           <Viewer3D url={modelUrl} onError={() => setFailed(true)} />
@@ -42,9 +42,9 @@ export function ProductGallery({ images: baseImages, modelUrl, name, variants = 
             <Image key={img.url} src={img.url} alt={img.alt} fill priority sizes="(min-width: 1024px) 50vw, 100vw" className={studio ? "object-contain" : "object-cover"} />
           </button>
         )}
-        {!show3d&&<div className="gallery-caption"><span>{variant?.name??'Una mirada personal'}</span><span>{zoomed?'Toca para volver −':'Explora los detalles +'}</span></div>}
+        {!show3d&&<span className="gallery-hint" aria-hidden="true">{zoomed?'Toca para alejar':'Toca para acercar'}</span>}
       </div>
-      {!show3d&&studio&&<div className="gallery-tools"><span>Tu marco, en otro ambiente</span><div role="group" aria-label="Fondo de la fotografía">{[['linen','Lino'],['stone','Piedra'],['rose','Arcilla']].map(([value,label])=><button key={value} type="button" className={`gallery-tone tone-${value}`} aria-label={`Fondo ${label}`} aria-pressed={tone===value} onClick={()=>setTone(value)}><span/>{label}</button>)}</div></div>}
+      {!show3d&&studio&&<div className="gallery-tools"><span>Cambia el fondo</span><div role="group" aria-label="Fondo de la fotografía">{[['naranjo','Naranjo'],['verde','Verde'],['cielo','Celeste']].map(([value,label])=><button key={value} type="button" className={`gallery-tone tone-${value}`} aria-label={`Fondo ${label}`} aria-pressed={tone===value} onClick={()=>setTone(value)}><span/>{label}</button>)}</div></div>}
       {variants.length > 1 && (
         <fieldset className="color-picker mt-4">
           <legend className="text-sm">Color: <strong>{variant?.name}</strong></legend>

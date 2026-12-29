@@ -159,8 +159,8 @@ export function QuoteForm({ open, account, sessionUnavailable = false }: { open:
                   <label className="text-sm sm:col-span-2">Quién recibe<ContactInput format="name" name="addr_recipient" required minLength={2} maxLength={120} autoComplete="name" className="field mt-1" /></label>
                   <label className="text-sm">Celular de contacto<PhoneInput name="addr_phone" required className="field mt-1"/></label>
                   <label className="text-sm">Región<select name="addr_region" required defaultValue="Metropolitana" className="field mt-1">{REGIONES.map((r) => <option key={r}>{r}</option>)}</select></label>
-                  <label className="text-sm">Comuna<ContactInput format="name" name="addr_comuna" required minLength={2} maxLength={60} autoComplete="address-level2" placeholder="Ej.: Quilicura" className="field mt-1" /></label>
-                  <label className="text-sm">Calle<ContactInput name="addr_street" required minLength={2} maxLength={120} autoComplete="address-line1" placeholder="Ej.: Av. Las Torres" className="field mt-1" /></label>
+                  <label className="text-sm">Comuna<ContactInput format="name" name="addr_comuna" required minLength={2} maxLength={60} autoComplete="address-level2" placeholder="Ej.: Ñuñoa" className="field mt-1" /></label>
+                  <label className="text-sm">Calle<ContactInput name="addr_street" required minLength={2} maxLength={120} autoComplete="address-line1" placeholder="Ej.: Los Aromos" className="field mt-1" /></label>
                   <label className="text-sm">Número<ContactInput format="number" name="addr_street_number" required maxLength={20} placeholder="Ej.: 1234 o S/N" className="field mt-1" /></label>
                   <label className="text-sm">Depto. / casa (opcional)<input name="addr_unit" maxLength={40} className="field mt-1" /></label>
                   <input type="hidden" name="addr_notes" value="" />

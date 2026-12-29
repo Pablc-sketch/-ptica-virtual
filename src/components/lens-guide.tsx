@@ -35,7 +35,7 @@ export function LensGuide() {
       </fieldset>
     </div>
     <aside className="lens-summary" aria-labelledby="resumen-cristales">
-      <p className="eyebrow">Tu punto de partida</p><h2 id="resumen-cristales" className="mt-4 text-3xl">Un par pensado para ti.</h2>
+      <h2 id="resumen-cristales" className="mt-4 text-3xl">Tu resumen</h2>
       <dl className="my-6 space-y-4 border-y border-line py-5 text-sm">
         <div><dt className="text-muted">Uso que quieres cotizar</dt><dd className="mt-1 font-semibold">{useLabel ?? "Elige una opción"}</dd></div>
         <div><dt className="text-muted">Cristal elegido</dt><dd className="mt-1 font-semibold">{option.name}</dd></div>

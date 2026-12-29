@@ -182,7 +182,7 @@ async function Content({ searchParams }: { searchParams: SP }) {
 export default function MiCuentaPage({ searchParams }: PageProps<"/mi-cuenta">) {
   return (
     <main className="container-page py-10 md:py-14">
-      <p className="eyebrow">Mi cuenta</p>
+
       <h1 className="mb-8 text-[clamp(40px,6vw,72px)]">Mi cuenta</h1>
       <Suspense fallback={<p role="status" className="text-muted">Cargando…</p>}>
         <Content searchParams={searchParams} />

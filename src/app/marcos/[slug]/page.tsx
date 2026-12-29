@@ -51,9 +51,9 @@ async function Detail({ params, searchParams }: { params: PageProps<"/marcos/[sl
     <div className="product-detail grid gap-7 md:grid-cols-2">
       <div className="min-w-0"><ProductGallery images={p.images} modelUrl={p.modelUrl} name={p.name} variants={p.variants} initialColor={typeof color === "string" ? color : undefined} /></div>
       <div className="product-info min-w-0">
-        <p className="eyebrow">{p.use==='solar'?'La colección de sol':'La colección óptica'}{p.brand?` · ${p.brand}`:''}</p>
-        <h1 className="text-[clamp(36px,5vw,60px)]">{p.name}</h1>
-        <p className="mt-4 text-2xl">{price.text}</p>
+        {p.brand && <p className="eyebrow">{p.brand}</p>}
+        <h1 className="display">{p.name.split(" · ")[0]}</h1>
+        <p className="info-price">{price.text}</p>
         <p className="mt-1 text-sm text-muted">{price.label}{solar ? "." : p.pairBasePriceClp ? ". Otros tratamientos y graduaciones se confirman al cotizar." : ". Los cristales se cotizan aparte."}</p>
         {p.isSample && <p className="mt-3 text-xs text-muted">Fotografía retocada del marco.</p>}
         {p.description && <p className="mt-6">{p.description}</p>}
@@ -63,9 +63,9 @@ async function Detail({ params, searchParams }: { params: PageProps<"/marcos/[sl
           ))}
         </dl></details>
         {p.pairBasePriceClp && !solar && <div className="mt-6 grid grid-cols-2 gap-2 text-sm" aria-label="Precios iniciales del par"><div>Antirreflejo<p className="mt-1 font-semibold">${(p.pairBasePriceClp+10000).toLocaleString("es-CL")}</p></div><div>Filtro azul con receta<p className="mt-1 font-semibold">${(p.pairBasePriceClp+20000).toLocaleString("es-CL")}</p></div></div>}
-        {!solar && <Link href={`/sin-aumento?q=${encodeURIComponent(p.name)}`} className="mt-4 inline-flex min-h-11 items-center text-sm underline">{p.pairBasePriceClp ? `¿Sin aumento? Este estilo con filtro azul desde $${(p.pairBasePriceClp+10000).toLocaleString("es-CL")} →` : '¿Sin aumento? Consulta las opciones de este estilo →'}</Link>}
-        {p.pairBasePriceClp && <Link href={`/comprar/${p.slug}${typeof color === "string" ? `?color=${encodeURIComponent(color)}` : ""}`} className="btn btn-mp mt-6 w-full">Comprar con Mercado Pago</Link>}
-        <Link href={`/cotizar-receta?marco=${p.slug}`} className="mt-3 inline-flex min-h-11 items-center text-sm underline">{solar ? "¿Los necesitas con aumento? Cotiza con tu receta →" : "Elegir mis cristales →"}</Link>
+        {!solar && <Link href={`/sin-aumento?q=${encodeURIComponent(p.name)}`} className="mt-4 inline-flex min-h-11 items-center text-sm underline">{p.pairBasePriceClp ? `¿Sin aumento? Este estilo con filtro azul desde $${(p.pairBasePriceClp+10000).toLocaleString("es-CL")}` : '¿Sin aumento? Consulta las opciones de este estilo'}</Link>}
+        {p.pairBasePriceClp && <Link href={`/comprar/${p.slug}${typeof color === "string" ? `?color=${encodeURIComponent(color)}` : ""}`} className="btn mt-6 w-full">Comprar este marco</Link>}
+        <Link href={`/cotizar-receta?marco=${p.slug}`} className="mt-3 inline-flex min-h-11 items-center text-sm underline">{solar ? "¿Los necesitas con aumento? Cotiza con tu receta" : "Prefiero cotizar con mi receta"}</Link>
         <Link href={`/probador?marco=${p.slug}`} className="btn btn-ghost mt-4 w-full">Probar en mi foto</Link>
         <SelectionButtons id={p.id} />
         <CompareButton id={p.id}/>
@@ -81,7 +81,7 @@ async function Detail({ params, searchParams }: { params: PageProps<"/marcos/[sl
 export default function ProductPage({ params, searchParams }: PageProps<"/marcos/[slug]">) {
   return (
     <main className="container-page py-10 md:py-14">
-      <Link href="/marcos" className="mb-6 inline-flex min-h-11 items-center text-sm underline">← Volver a marcos</Link>
+      <Link href="/marcos" className="mb-6 inline-flex min-h-11 items-center text-sm underline">Volver a marcos</Link>
       <Suspense fallback={<p className="text-muted" role="status">Cargando…</p>}>
         <Detail params={params} searchParams={searchParams} />
       </Suspense>

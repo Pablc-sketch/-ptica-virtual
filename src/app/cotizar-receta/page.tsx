@@ -13,5 +13,5 @@ async function Estimator({searchParams}:{searchParams:PageProps<"/cotizar-receta
   return <><p role="status" className="mb-5 text-sm">No encontramos un precio conjunto para ese marco. Puedes consultar los cristales por separado.</p><LensEstimator/></>;
 }
 export default function CotizarRecetaPage({searchParams}:PageProps<"/cotizar-receta">) {
-  return <main className="container-page py-10 md:py-16"><div className="rx-heading"><p className="eyebrow">Marco · cristales · receta</p><h1>Configura tus lentes.</h1><p>Elige una opción y envíanos tu receta. Si prefieres escribirla, puedes consultar una estimación aquí.</p></div><Suspense fallback={<p role="status">Consultando tu marco…</p>}><Estimator searchParams={searchParams}/></Suspense></main>;
+  return <main className="container-page py-10 md:py-16"><div className="rx-heading"><h1>Elige tus cristales</h1><p>Elige una opción y mándanos tu receta. Si la escribes aquí, ves un precio estimado al tiro.</p></div><Suspense fallback={<p role="status">Consultando tu marco…</p>}><Estimator searchParams={searchParams}/></Suspense></main>;
 }
