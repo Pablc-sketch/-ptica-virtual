@@ -20,7 +20,7 @@ export default function Page(){return <main className="container-page py-10">
    
    <a href="#elige-tu-marco" className="btn mt-5">Elegir mi marco</a>
   </div>
-  <div className="screen-hero-photo"><Image src="/img/cat-filtro-azul.webp" alt="Estilo para tus horas de pantalla, imagen ambientada" fill priority sizes="(min-width:768px) 45vw,100vw" className="object-cover"/></div>
+  <div className="screen-hero-photo"><Image src="/products/ctx-optico-oslo-1.webp" alt="Marco Oslo negro sobre un escritorio, junto a un computador. Imagen ambientada" fill priority sizes="(min-width:768px) 45vw,100vw" className="object-cover"/><span className="screens-tag">Imagen ambientada</span></div>
  </section>
  <section id="elige-tu-marco" className="screen-collection" aria-labelledby="screen-frames-title"><h2 id="screen-frames-title" className="text-3xl mt-3 mb-5">Elige tu marco</h2>
   <Suspense fallback={<p role="status">Cargando marcos…</p>}><Frames/></Suspense>

@@ -69,7 +69,7 @@ export function ProductCard({ p, priority = false, screen = false }: { p: Catalo
           <span className="block text-[11px] text-muted">{price.label}</span>
         </p>
       </div>
-      {screen ? <><p className="mt-2 text-sm text-muted">Cristales neutros 0.00 · sin receta.</p><Link href={inquiry} className="btn mt-3">Quiero este par ↗</Link></> : p.use === "solar"
+      {screen ? <><Link href={inquiry} className="btn mt-3">Quiero este par</Link></> : p.use === "solar"
         ? <Link href={href} className="btn mt-3">Ver este marco</Link>
         : <Link href={`/cotizar-receta?marco=${p.slug}`} className="btn mt-3">Elegir cristales</Link>}
       <Link href={`/probador?marco=${encodeURIComponent(p.slug)}${variant ? `&color=${encodeURIComponent(variant.id)}` : ""}`} className="rx-change">Probar en mi foto</Link>
