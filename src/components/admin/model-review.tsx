@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 const Viewer = dynamic(() => import("./model-viewer"), { ssr: false, loading: () => <div className="pn-view"><p className="pn-view-msg" role="status">Abriendo el visor…</p></div> });
-export const ModelReview = ({ url, name }: { url: string; name: string }) => <Viewer url={url} name={name} />;
+export const ModelReview = (p: { url: string; name: string; example?: boolean }) => <Viewer {...p} />;
 
 /** Pregunta el avance cada 5 segundos mientras la página está a la vista. */
 export function JobProgress({ id, initial }: { id: string; initial: number }) {

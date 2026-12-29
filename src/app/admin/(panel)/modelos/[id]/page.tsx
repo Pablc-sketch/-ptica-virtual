@@ -34,11 +34,11 @@ async function Job({ params }: { params: PageProps<"/admin/modelos/[id]">["param
       {(j.status === "enviando" || j.status === "generando") && <Panel id="avance" title="Generando el modelo"><JobProgress id={j.id} initial={j.progress} /></Panel>}
       {j.status === "incierto" && <Panel id="incierto" title="No se sabe si Meshy lo creó"><p>Entra a tu cuenta de Meshy y busca el modelo. Si está, descárgalo como GLB y <Link href="/admin/modelos/nuevo">súbelo aquí</Link>. Repetirlo sin mirar podría cobrarte dos veces.</p></Panel>}
       {j.draftUrl && (j.status === "revision" || j.status === "aprobado" || j.status === "rechazado") && <div className="pn-two">
-        <Panel id="modelo" title="Modelo" note={admin.demo ? "Este es un marco genérico de prueba. No salió de tus fotos ni representa un producto tuyo." : undefined}>
-          <ModelReview url={j.draftUrl} name={name} />
-          {photos.length > 0 && <div className="pn-refs">{photos.map((src, i) => <figure key={src}>
+        <Panel id="modelo" title={admin.demo ? "Modelo de ejemplo" : "Modelo"} note={admin.demo ? `Sirve para probar cómo gira y se aprueba. El modelo de ${name} aparecerá aquí cuando se genere con sus fotos.` : undefined}>
+          <ModelReview url={j.draftUrl} name={name} example={admin.demo} />
+          {!admin.demo && photos.length > 0 && <div className="pn-refs">{photos.map((src, i) => <figure key={src}>
             {/* eslint-disable-next-line @next/next/no-img-element -- enlace privado y temporal */}
-            <img src={src} alt="" /><figcaption>{admin.demo ? "Foto de la tienda" : PHOTO_SLOTS[i]?.label ?? "Foto"}</figcaption></figure>)}</div>}
+            <img src={src} alt="" /><figcaption>{PHOTO_SLOTS[i]?.label ?? "Foto"}</figcaption></figure>)}</div>}
         </Panel>
         <Panel id="revision" title={j.status === "revision" ? "Compáralo con el marco real" : JOB_LABEL[j.status]} note={j.status === "revision" ? "Tenlo en la mano. Si algo no calza, recházalo." : undefined}>
           {j.status === "revision" ? <>
