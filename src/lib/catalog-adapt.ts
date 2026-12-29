@@ -46,6 +46,9 @@ export function adapt(r: Row): CatalogProduct {
     url: publicStorageUrl("product-images", i.path),
     alt: i.alt?.trim() || `${r.name}, fotografía real`,
   });
+  const name = frameDesign(r.slug)?.name ?? r.name;
+  // El texto alternativo de cada color sale del catálogo: las notas internas de la foto no van a la tienda.
+  const shot = (i: (typeof visible)[number], color: string, side: string) => ({ ...toImage(i), alt: `${name}, ${color.toLowerCase()}, ${side}` });
   // Colores: la foto de frente es por color; el contexto es del modelo.
   const variants = [...(r.product_variants ?? [])]
     .filter((v) => v.status === "published")
@@ -53,7 +56,7 @@ export function adapt(r: Row): CatalogProduct {
     .map((v) => {
       const front = visible.find((i) => i.variant_id === v.id && (i.view ?? "front") === "front");
       const back = visible.find((i) => i.variant_id === v.id && i.view === "back");
-      return { id: v.id, name: v.color_name, hex: v.color_hex, hex2: v.color_hex_2, front: front ? toImage(front) : null, back: back ? toImage(back) : null };
+      return { id: v.id, name: v.color_name, hex: v.color_hex, hex2: v.color_hex_2, front: front ? shot(front, v.color_name, "visto de frente") : null, back: back ? shot(back, v.color_name, "visto por detrás") : null };
     })
     .filter((v) => v.front);
   const contextImages = visible.filter((i) => !i.variant_id && i.view === "context").map(toImage);
@@ -69,7 +72,7 @@ export function adapt(r: Row): CatalogProduct {
   return {
     id: r.id,
     slug: r.slug,
-    name: frameDesign(r.slug)?.name ?? r.name,
+    name,
     sku: null,
     brand: brand?.name ?? null,
     description: r.description,

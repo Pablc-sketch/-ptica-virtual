@@ -4,7 +4,7 @@ export function SiteFooter() {
  return <footer className="site-footer"><div className="container-page">
   <div className="footer-top"><p className="footer-motto">Visión sin fronteras</p><Link href="/marcos" className="arrow-link">Ver marcos</Link></div>
   <div className="footer-grid">
-   <div><Link href="/" aria-label="Óptica Global, Visión sin fronteras, inicio"><Brand /></Link><p>Elige el marco a tu ritmo. Los cristales se cotizan contigo, después de revisar tu receta.</p></div>
+   <div><Link href="/" aria-label="Óptica Global, Visión sin fronteras, inicio"><Brand /></Link><p>Óptica online. Lentes con tu receta, de sol y para pantallas, despachados a tu casa.</p></div>
    <nav aria-label="Pie"><Link href="/marcos">Marcos</Link><Link href="/configurar">Arma tus lentes</Link><Link href="/cristales">Cristales y precios</Link><Link href="/probador">Probador</Link><Link href="/mi-cuenta">Mi cuenta</Link><Link href="/comparar">Comparar</Link><Link href="/ayuda">Ayuda</Link><a href="https://wa.me/56975512281" target="_blank" rel="noopener noreferrer">WhatsApp</a><Link href="/como-funciona">Cómo funciona</Link><Link href="/privacidad">Privacidad</Link></nav>
    <p>¿Tienes una receta nueva? Elige tus cristales y adjunta una foto desde tu cuenta.</p>
   </div>

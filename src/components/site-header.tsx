@@ -62,7 +62,7 @@ export function SiteHeader() {
           <Link href="/marcos?favoritos=1" className="hidden min-h-11 items-center px-2 hover:text-olive sm:flex">
             Favoritos{favs > 0 && <span className="ml-1 text-muted">({favs})</span>}
           </Link>
-          <Link href="/mi-cuenta" className="hidden min-h-11 items-center px-2 text-muted hover:text-olive lg:flex">
+          <Link href="/mi-cuenta" className="hidden min-h-11 items-center px-2 hover:text-olive lg:flex">
             Mi cuenta
           </Link>
           <Link href="/cotizar" aria-label={`Selección${sel>0 ? `, ${sel} ${sel === 1 ? "marco" : "marcos"}` : ""}`} className="btn header-selection !min-h-11 !px-3 sm:!px-4">

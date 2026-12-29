@@ -11,7 +11,8 @@
 .journey-still { position:absolute; inset:0; opacity:0; pointer-events:none; padding:8vw 20px; }
 .journey-still .display { font-size:14vw; }
 .journey-still img { width:min(92vw,560px); height:auto; margin-top:28px; }
-.journey-foot { position:absolute; left:0; right:0; bottom:26px; pointer-events:none; }
+.journey-foot { position:absolute; left:0; right:0; bottom:26px; pointer-events:none; opacity:var(--foot,1); }
+.journey-foot:focus-within { opacity:1; }
 .journey-foot>* { pointer-events:auto; }
 .hero-lede { font-size:19px; line-height:1.35; max-width:29ch; font-weight:600; }
 .hero-lede strong { font-weight:800; }
@@ -31,16 +32,16 @@
 }
 
 /* Uno o dos: la pregunta del examen, sobre los colores del test bicromático */
-.duel { scroll-margin-top:72px; padding-top:56px; }
+.duel { scroll-margin-top:72px; padding-top:34px; }
 .duel-wait { min-height:80svh; padding-top:60px; }
-.duel-head { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:flex-end; gap:22px; margin-bottom:26px; }
+.duel-head { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:flex-end; gap:16px 22px; margin-bottom:18px; }
 .duel-pair { display:flex; flex-direction:column; }
-.duel-side { position:relative; flex:1 1 0; min-height:39svh; overflow:hidden; text-align:left; cursor:pointer; color:#000; isolation:isolate; transition:flex-grow .42s cubic-bezier(.3,.9,.25,1),opacity .3s; }
+.duel-side { position:relative; flex:1 1 0; min-height:max(210px,calc((100svh - 238px)/2)); overflow:hidden; text-align:left; cursor:pointer; color:#000; isolation:isolate; transition:flex-grow .42s cubic-bezier(.3,.9,.25,1),opacity .3s; }
 .duel-side:nth-child(1) { background:var(--naranjo); }
 .duel-side:nth-child(2) { background:var(--verde); }
 .duel-side:focus-visible { outline-offset:-8px; }
 .duel-number { position:absolute; left:16px; top:14px; font-family:var(--display); font-size:64px; line-height:.75; z-index:1; }
-.duel-disc { position:absolute; left:50%; top:47%; width:min(82%,54svh); aspect-ratio:1.5; translate:-50% -50%; border-radius:50%; background:#fff; overflow:hidden; animation:lens-click .5s cubic-bezier(.2,1.2,.3,1) backwards; }
+.duel-disc { position:absolute; left:50%; top:47%; width:min(82%,42svh); aspect-ratio:1.5; translate:-50% -50%; border-radius:50%; background:#fff; overflow:hidden; animation:lens-click .5s cubic-bezier(.2,1.2,.3,1) backwards; }
 .duel-disc img { object-fit:contain; padding:5% 7%; mix-blend-mode:multiply; }
 @keyframes lens-click { from { transform:translateX(70%) rotate(50deg) scale(.7); opacity:0; } }
 .duel-name { position:absolute; left:16px; right:16px; bottom:12px; display:flex; justify-content:space-between; font-size:17px; font-weight:600; }
@@ -78,7 +79,7 @@
 .shelf-arrows { display:none; gap:8px; }
 .shelf-arrows button { width:48px; height:48px; border-radius:50%; background:var(--panel); display:grid; place-items:center; cursor:pointer; transition:background .2s; }
 .shelf-arrows button:hover { background:var(--verde); }
-.shelf { --edge:max(20px,calc((100vw - 1240px)/2)); display:flex; gap:14px; margin-top:22px; padding:0 var(--edge) 6px; overflow-x:auto; scroll-snap-type:x mandatory; scroll-padding-inline:var(--edge); scrollbar-width:none; }
+.shelf { --edge:max(20px,calc((100% - 1240px)/2)); display:flex; gap:14px; margin-top:22px; padding:0 var(--edge) 6px; overflow-x:auto; scroll-snap-type:x mandatory; scroll-padding-inline:var(--edge); scrollbar-width:none; }
 .shelf::-webkit-scrollbar { display:none; }
 .shelf-card { position:relative; flex:0 0 min(76vw,360px); scroll-snap-align:start; }
 .shelf-photo { position:relative; display:block; aspect-ratio:1/.86; background:var(--panel); border-radius:28px; overflow:hidden; }
@@ -140,7 +141,8 @@
 .screens-in { padding-block:52px; }
 .screens-in p { margin:16px 0 22px; max-width:32ch; font-size:18px; line-height:1.45; font-weight:500; }
 .screens-tag { position:absolute; right:16px; bottom:12px; font-size:13px; color:#2c312d; background:#ffffffc9; padding:2px 10px; border-radius:99px; }
-@media (min-width:900px) { .screens { min-height:620px; align-items:center; } .screens .display { max-width:9.6em; font-size:clamp(44px,4.8vw,72px); } }
+/* En computador la foto va a la derecha y el texto en su propia columna: nada se escribe encima de los lentes. */
+@media (min-width:900px) { .screens { min-height:640px; align-items:center; background:var(--panel); } .screens-photo { left:44%!important; width:56%!important; object-position:48% 50%; } .screens-in>* { max-width:36%; } .screens .display { font-size:clamp(36px,3.6vw,54px); } }
 @supports (animation-timeline:view()) { .screens-photo { animation:photo-near linear both; animation-timeline:view(); } @keyframes photo-near { from { scale:1.16; } to { scale:1; } } }
 
 /* Preguntas */
@@ -156,13 +158,13 @@
 @media (min-width:900px) { .faq { display:grid; grid-template-columns:1fr 1.5fr; gap:64px; padding-block:112px 40px; } .faq>div { margin-top:0; } .faq .display { font-size:clamp(40px,4.4vw,64px); } }
 
 /* Un marco por sus dos lados, y en 3D cuando exista el modelo */
-.turn-in { padding-block:72px 0; display:grid; gap:24px; }
+.turn-in { padding-block:72px 56px; display:grid; gap:24px; }
 .turn-copy>p { margin:18px 0 24px; font-size:17px; line-height:1.5; max-width:38ch; }
-.turn-stage { position:relative; aspect-ratio:4/3; border-radius:28px; background:var(--panel); overflow:hidden; perspective:1200px; }
+.turn-stage { position:relative; aspect-ratio:4/3; background:#fff; overflow:hidden; perspective:1200px; }
 .turn-card { position:absolute; inset:0; transform-style:preserve-3d; transition:transform .8s cubic-bezier(.3,.9,.25,1); }
 .turn-card[data-side=back] { transform:rotateY(180deg); }
-.turn-card img { object-fit:contain; padding:3%; backface-visibility:hidden; -webkit-backface-visibility:hidden; }
+.turn-card img { object-fit:contain; backface-visibility:hidden; -webkit-backface-visibility:hidden; }
 .turn-back { transform:rotateY(180deg); }
 .turn-wait { position:absolute; inset:0; display:grid; place-items:center; font-size:16px; }
 .turn-fail { font-size:15px; }
-@media (min-width:900px) { .turn-in { grid-template-columns:1fr 1.5fr; gap:20px 72px; padding-top:112px; align-items:center; } .turn-copy { grid-row:1/3; } .turn .display { font-size:clamp(40px,4.6vw,68px); } .turn-picks { margin-top:0; } }
+@media (min-width:900px) { .turn-in { grid-template-columns:1fr 1.5fr; gap:20px 72px; padding-block:112px 80px; align-items:center; } .turn-copy { grid-row:1/3; } .turn .display { font-size:clamp(40px,4.6vw,68px); } .turn-picks { margin-top:0; } }

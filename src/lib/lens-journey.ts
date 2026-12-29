@@ -69,9 +69,11 @@ export function startLensJourney(track: HTMLElement, canvas: HTMLCanvasElement, 
     dpr = Math.min(window.devicePixelRatio || 1, 2);
     canvas.width = Math.round(w * dpr);
     canvas.height = Math.round(h * dpr);
+    let block = { w: 0, h: 0 };
     title = layer((g) => {
       const rows = h > w ? TALL : WIDE, width = Math.min(w * 0.9, h * 1.12), gap = width * 0.055;
       const sizes = rows.map((r) => { g.font = `100px ${family}`; return (100 * width) / g.measureText(r).width; });
+      block = { w: width, h: sizes.reduce((a, s) => a + s / 2, 0) + gap * (rows.length - 1) };
       let y = middle() - (sizes.reduce((a, s) => a + s / 2, 0) + gap * (rows.length - 1)) / 2;
       rows.forEach((r, i) => { y += sizes[i] / 2; g.font = `${sizes[i]}px ${family}`; g.fillText(r, (w - width) / 2, y); y += gap; });
     }, Math.min(w, h) * 0.034);
@@ -79,9 +81,10 @@ export function startLensJourney(track: HTMLElement, canvas: HTMLCanvasElement, 
       g.globalAlpha = 0.5;
       g.textAlign = "center";
       for (const [c, x, y, s] of FAR) {
-        // En pantallas angostas el titular llega casi a los bordes: a su altura no van letras.
-        if (h > w && Math.abs(y * h - middle()) < w * 0.45) continue;
-        const size = s * Math.min(w, h) * 1.5; g.font = `${size}px ${family}`; g.fillText(c, x * w, y * h + size / 4);
+        // Ninguna letra suelta cae sobre el titular.
+        const size = s * Math.min(w, h) * 1.5;
+        if (Math.abs(x * w - w / 2) < (block.w + size) / 2 && Math.abs(y * h - middle()) < (block.h + size) / 2) continue;
+        g.font = `${size}px ${family}`; g.fillText(c, x * w, y * h + size / 4);
       }
     }, Math.min(w, h) * 0.02);
     const s = make(300, 300 * FRAME_RATIO + 60), g = s.getContext("2d")!;
@@ -99,6 +102,8 @@ export function startLensJourney(track: HTMLElement, canvas: HTMLCanvasElement, 
     const travel = Math.max(1, rect.height - stick.height), p = clamp((stick.top - rect.top) / travel);
     const zoom = clamp(p / 0.78), k = ease(zoom);
     const intro = out(clamp((now - born) / 1500));
+    // Mientras el marco cruza la pantalla, el texto de abajo se retira para no quedar escrito encima.
+    track.style.setProperty("--foot", Math.max(clamp(1 - zoom * 7), clamp((zoom - 0.84) / 0.16)).toFixed(3));
     px += (gx - px) * 0.14;
     py += (gy - py) * 0.14;
 
