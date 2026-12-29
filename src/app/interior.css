@@ -113,6 +113,9 @@ main textarea.field { border-radius:18px; }
 .tryon-stage { background:var(--cielo); border:0; border-radius:28px; }
 .tryon-empty { color:#000; }
 .tryon-empty>span { display:none; }
+.tryon-about { background:none; padding-inline:0; border:0; }
+.demo-faces button[aria-pressed=true] { outline-color:#000; border-color:#000; box-shadow:none; }
+main input[type=checkbox],main input[type=radio],main input[type=range] { accent-color:#000; }
 .tryon-stage-note { left:14px; right:auto; bottom:14px; padding:4px 14px; font-size:14px; font-weight:600; color:#000; background:#fff; border:0; border-radius:99px; }
 .tryon-controls { color:#111; }
 .tryon-controls>h2 { font-size:28px; font-weight:800; letter-spacing:-.02em; }
