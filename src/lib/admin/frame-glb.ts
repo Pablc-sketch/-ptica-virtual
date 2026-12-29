@@ -58,8 +58,8 @@ export function sampleFrameGlb(tone: Tone = "dorado"): Uint8Array {
     const x = side * 60, z0 = -5;
     const arm: V[] = Array.from({ length: 60 }, (_, i) => { const u = i / 59, z = z0 - u * 138, bend = Math.max(0, (u - 0.68) / 0.32); return [x + side * (Math.sin(u * Math.PI) * 4 + 3.5), 9 - bend ** 1.5 * 34, z + bend ** 2 * 10]; });
     arm.unshift([side * 57.5, 9, -4.6], [side * 61, 9, -4.2]);
-    meshes.push(tube(arm.slice(0, 44), t.metal ? 1.1 : 2, false, 0, 12, 1.5), tube(arm.slice(43), (u) => (t.metal ? 1.1 : 2) + Math.sin(Math.min(1, u * 1.4) * Math.PI * 0.6) * 1.1, false, 2, 12, 1.3));
-    meshes.push(tube([[side * 9.5, -3, -1], [side * 8, -6, -5], [side * 7.4, -8, -7]], 0.55, false, 0, 8), tube([[side * 7.4, -5, -7.5], [side * 7, -8.5, -8], [side * 7.6, -12, -8.5]], (u) => 0.6 + Math.sin(u * Math.PI) * 1.8, false, 3, 12));
+    meshes.push(tube(arm.slice(0, 44), t.metal ? 1.1 : 2, false, 0, 12, 1.5), tube(arm.slice(43), (u) => (u === 1 ? 0.01 : 1) * ((t.metal ? 1.1 : 2) + Math.sin(Math.min(1, u * 1.4) * Math.PI * 0.6) * 1.1), false, 2, 12, 1.3));
+    meshes.push(tube([[side * 9.5, -3, -1], [side * 8, -6, -5], [side * 7.4, -8, -7]], 0.55, false, 0, 8), tube(Array.from({ length: 17 }, (_, i): V => { const u = i / 16; return [side * (7.4 - Math.sin(u * Math.PI) * 0.5 + u * 0.3), -4.5 - u * 9, -7.4 - u * 1.2]; }), (u) => 0.02 + Math.sin(u * Math.PI) ** 0.55 * 2.1, false, 3, 16, 0.55));
   }
   meshes.push(tube(Array.from({ length: 20 }, (_, i) => { const u = i / 19 - 0.5; return [u * 19.5, 4 + (1 - (2 * u) ** 2) * 4, 0.4] as V; }), thick * 0.95, false, 0));
 
