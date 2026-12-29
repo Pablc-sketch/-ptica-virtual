@@ -42,7 +42,7 @@ export type OpticalQuoteDecision = {
   includesShipping: false;
 };
 
-// Precios aprobados por Pablo; SIN bandas inventadas. Así no se ofrece un total por graduación aún.
+// Precios aprobados; SIN bandas inventadas. Así no se ofrece un total por graduación aún.
 export const INITIAL_OPTICAL_POLICY: OpticalPricingPolicy = {
   version: "2026-10-21-draft",
   enabled: false,

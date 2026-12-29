@@ -32,6 +32,7 @@ main textarea.field { border-radius:18px; }
 .product-card>.btn { margin-top:14px; }
 .product-card .rx-change { font-size:15px; font-weight:700; justify-content:center; margin-top:4px; min-height:48px; text-underline-offset:5px; }
 .product-card>.compare-toggle,.product-card .compare-toggle { font-size:14px; color:var(--muted); }
+.product-info .compare-toggle { color:#111; }
 .compare-toggle[aria-pressed=true] { color:#000; font-weight:700; }
 
 /* Ficha: el marco dentro de un cristal, sobre los colores del test */
