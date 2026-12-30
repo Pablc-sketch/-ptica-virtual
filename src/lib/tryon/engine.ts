@@ -4,7 +4,7 @@ import type { Fit, Stage } from "./stage";
 
 export type Hint = "" | "cargando" | "sin-cara" | "lejos" | "cerca" | "oscuro" | "sin-ajuste" | "sin-motor";
 export type State = { mode: "espera" | "camara" | "foto"; hint: Hint; flat: boolean; measured: boolean; error: "" | "permiso" | "sin-camara" | "ocupada" | "imagen" | "cortada" };
-type Reply = { id: number; pts?: Pt[] | null; m?: number[] | null; ms?: number; bitmap: ImageBitmap; error?: boolean };
+type Reply = { id: number; pts?: Pt[] | null; m?: number[] | null; ms?: number; bitmap?: ImageBitmap; error?: boolean };
 export type Nudge = { size: number; up: number; x: number; y: number };
 const START: State = { mode: "espera", hint: "", flat: false, measured: false, error: "" };
 
@@ -62,7 +62,8 @@ export class Engine {
       const bmp = await createImageBitmap(full, { resizeWidth: Math.round(full.width * k), resizeHeight: Math.round(full.height * k), resizeQuality: "high" }); full.close();
       if (run !== this.run || this.dead) return bmp.close();
       this.still = bmp; this.fitTo({ width: bmp.width, height: bmp.height }); this.back.getContext("2d")!.drawImage(bmp, 0, 0);
-      const r = await this.ask(await createImageBitmap(bmp, this.small(1024)), 0, true); r?.bitmap.close();
+      // Los rostros de ejemplo ya traen sus puntos: calzan siempre y no hay que bajar el detector.
+      const known = typeof src === "string" ? await fetch(src.replace(/\.\w+$/, ".json")).then((x) => (x.ok ? (x.json() as Promise<Reply>) : null)).catch(() => null) : null, r = known ?? await this.ask(await createImageBitmap(bmp, this.small(1024)), 0, true); r?.bitmap?.close();
       if (run !== this.run) return;
       if (!r || r.error || !r.pts || !r.m) { this.pts = null; this.m = null; this.set({ hint: !r || r.error ? "sin-motor" : "sin-ajuste" }); return this.paint(); }
       this.pts = r.pts; this.m = r.m; this.measure(r.pts, r.m); this.light(); this.set({ hint: "", measured: true }); this.paint();
@@ -70,7 +71,10 @@ export class Engine {
   }
   private fitTo(s: Size) { this.size = s; for (const c of [this.back, this.flat]) { c.width = s.width; c.height = s.height; } this.stage?.size(s.width, s.height); }
   private small(side: number) { const k = Math.min(1, side / Math.max(this.size.width, this.size.height)); return { resizeWidth: Math.round(this.size.width * k), resizeHeight: Math.round(this.size.height * k), resizeQuality: "low" as const }; }
-  private ask(bitmap: ImageBitmap, t: number, still: boolean): Promise<Reply | null> {
+  private ask(shot: ImageBitmap, t: number, still: boolean): Promise<Reply | null> {
+    // Navegadores antiguos no dibujan fuera de la página: ahí se le pasan los puntos de la imagen ya leídos.
+    let bitmap: ImageBitmap | ImageData = shot;
+    if (typeof OffscreenCanvas === "undefined") { const c = document.createElement("canvas"); c.width = shot.width; c.height = shot.height; const x = c.getContext("2d", { willReadFrequently: true })!; x.drawImage(shot, 0, 0); bitmap = x.getImageData(0, 0, c.width, c.height); shot.close(); }
     if (!this.worker) this.worker = new Worker(new URL("./face.worker.ts", import.meta.url), { type: "module" });
     const w = this.worker, id = ++this.id;
     return new Promise((done) => {
@@ -78,7 +82,7 @@ export class Engine {
       this.timer = setTimeout(() => { w.terminate(); if (this.worker === w) this.worker = null; end(null); }, 30000);
       w.onmessage = (e: MessageEvent<Reply>) => { if (e.data.id === id) end(e.data); else e.data.bitmap?.close(); };
       w.onerror = () => { w.terminate(); if (this.worker === w) this.worker = null; end(null); };
-      w.postMessage({ id, bitmap, t, still, origin: location.origin }, [bitmap]);
+      w.postMessage({ id, bitmap, t, still, origin: location.origin }, bitmap instanceof ImageData ? [] : [bitmap]);
     });
   }
   private loop(run: number) {
@@ -91,7 +95,7 @@ export class Engine {
       try {
         // Se conserva el mismo cuadro que se analizó: así el marco y la cara se dibujan juntos y no se separan al moverse.
         const shot = this.synced ? await createImageBitmap(this.video) : null, r = await this.ask(await createImageBitmap(this.video, this.small(this.side)), now, false);
-        r?.bitmap.close();
+        r?.bitmap?.close();
         if (run !== this.run) { shot?.close(); return; }
         if (!r || r.error) { shot?.close(); if (++fails > 2) { this.stop(); this.set({ ...START, flat: this.state.flat, error: "cortada" }); } return; }
         fails = 0; this.pace(performance.now() - now); this.face(r, now);
