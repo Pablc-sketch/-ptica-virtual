@@ -68,6 +68,7 @@ async function Detail({ params }: { params: PageProps<"/admin/pedidos/[id]">["pa
             {rest.length > 0 && <details className="pn-more"><summary>Otros cambios</summary><div className="pn-moves">{rest.map((m) => <Move key={m} o={o} to={m} main={false} />)}</div></details>}
           </Panel>
           {boss && <Panel id="plata" title="Lo que deja este pedido" note="Costos en pesos, tal como los pagas. Se copian al momento del pago; aquí los corriges si algo salió distinto.">
+            {o.status === "cancelled" && o.paidAt && <p className="pn-callout">Este pedido se canceló: no cuenta en ventas ni en margen. Los costos quedan de referencia; bórralos si no alcanzaste a gastarlos.</p>}
             {o.paidAt ? <>
               <dl className="pn-sum"><div><dt>Cobrado</dt><dd>{clp(o.totalClp)}</dd></div>{!!o.refundedClp && <div><dt>Devuelto</dt><dd>−{clp(o.refundedClp)}</dd></div>}<div><dt>Costos</dt><dd>{cost === null ? "Faltan datos" : `−${clp(cost)}`}</dd></div><div className="pn-total"><dt>Margen antes de impuestos</dt><dd>{margin === null ? "Sin calcular" : margin < 0 ? `−${clp(-margin)}` : clp(margin)}</dd></div></dl>
               <details className="pn-more" open={cost === null}><summary>{cost === null ? "Completar costos" : "Ver o corregir costos"}</summary>
