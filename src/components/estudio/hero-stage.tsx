@@ -16,7 +16,7 @@ const watchMotion = (cb: () => void) => { const m = window.matchMedia(QUERY); m.
 const spots = (s: Scene) => Object.fromEntries(([["d", s.spot.desktop], ["m", s.spot.mobile]] as const).flatMap(([k, [x, y, w]]) => [[`--${k}x`, x / 100], [`--${k}y`, y / 100], [`--${k}w`, w / 100]]));
 /** Escena vacía con la foto real del marco apoyada en ella. Todo va en la misma caja, así el marco no se despega de la piedra al cambiar la pantalla. */
 function SceneArt({ f, scene, on, first }: { f: HeroFrame; scene: Scene; on: boolean; first: boolean }) {
-  const common = { alt: "", fill: true, sizes: "(max-width: 760px) 130vw, 110vw", priority: first } as const;
+  const common = { alt: "", fill: true, sizes: "(max-width: 760px) 130vw, 110vw", priority: first, quality: 90 } as const;
   const { props: { srcSet: small } } = getImageProps({ ...common, src: scene.mobile.src }), { props: big } = getImageProps({ ...common, src: scene.desktop.src });
   return (
     <div className={`hs-scene ${on ? "is-on" : ""}`} style={{ ...spots(scene), "--em": wordEm(f.word).toFixed(2) } as CSSProperties}>
