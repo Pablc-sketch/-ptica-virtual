@@ -154,9 +154,11 @@ describe("acciones en la versión de prueba", () => {
     const s = buildState(sent, at(60_000));
     expect(s.jobs[0]).toMatchObject({ status: "revision", progress: 100 });
     expect(() => apply(s, { a: "send", id: "a", t }, at(60_000))).toThrow("already_sent");
+    expect(usedCredits(s, at(60_000))).toBe(35);
+    apply(s, job("b"), NOW); apply(s, { a: "send", id: "b", t }, at(60_000));
     expect(usedCredits(s, at(60_000))).toBe(70);
-    apply(s, job("b"), NOW);
-    expect(() => apply(s, { a: "send", id: "b", t }, at(60_000))).toThrow("credit_cap");
+    apply(s, job("c"), NOW);
+    expect(() => apply(s, { a: "send", id: "c", t }, at(60_000))).toThrow("credit_cap");
     expect(s.products[0].model).toBeNull();
     apply(s, { a: "review", id: "a", ok: true }, NOW);
     expect(s.products[0].model?.verified).toBe(true);

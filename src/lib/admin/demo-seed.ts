@@ -1,6 +1,8 @@
 import { feeFor } from "./analytics";
 import type { OrderStatus } from "./order-status";
 import { DEFAULT_OPTIONS } from "./model-options";
+import riviera from "../../../public/models/cat-eye-ambar.json";
+import { parseFrameModel } from "@/lib/model3d/frame-model";
 import type { LensOption, ModelJob, Movement, Order, Product, Settings, StockItem } from "./types";
 
 // DATOS INVENTADOS para la versión de prueba. Los nombres y fotos de marcos son los que ya muestra la tienda;
@@ -15,7 +17,7 @@ type Seed = [name: string, use: "optical" | "solar", cost: number | null, colors
 const S = "/products/sol-", O = "/products/optico-";
 export const FRAMES: Seed[] = [
   ["Riva", "solar", 6200, [["Dorado con ámbar", "#c9a14a", "#d98b2b", `${S}riva-dorado-con-ambar-frente.webp`, 4, 2], ["Negro", "#1d1d1f", null, `${S}riva-negro-frente.webp`, 1, 2], ["Plateado con celeste", "#c3c7cb", "#8fc1dc", `${S}riva-plateado-con-celeste-frente.webp`, 0, 1], ["Plateado con gris", "#c3c7cb", "#6d7276", `${S}riva-plateado-con-gris-frente.webp`, 3, 1]]],
-  ["Havana", "solar", 6900, [["Carey", "#7a4a26", null, `${S}havana-carey-frente.webp`, 5, 2], ["Dorado con beige", "#c9a14a", "#dcc7a1", `${S}havana-dorado-con-beige-frente.webp`, 2, 1], ["Dorado con lila degradado", "#c9a14a", "#b59bc9", `${S}havana-dorado-con-lila-degradado-frente.webp`, null, 1]]],
+  ["Brera", "optical", 5300, [["Mosaico azul", "#2f4f8a", "#1d1d1f", "/products/mosaico.webp", 5, 2]]],
   ["Sicilia", "solar", 7100, [["Dorado con negro", "#c9a14a", "#1d1d1f", `${S}sicilia-dorado-con-negro-frente.webp`, 2, 2], ["Dorado con rosa", "#c9a14a", "#e0a3ab", `${S}sicilia-dorado-con-rosa-frente.webp`, null, 1], ["Dorado con verde", "#c9a14a", "#4e6b52", `${S}sicilia-dorado-con-verde-frente.webp`, 3, 1]]],
   ["Brooklyn", "solar", 6800, [["Dorado con café", "#c9a14a", "#6b4530", `${S}brooklyn-dorado-con-cafe-frente.webp`, 0, 1], ["Plateado con negro", "#c3c7cb", "#1d1d1f", `${S}brooklyn-plateado-con-negro-frente.webp`, 6, 2]]],
   ["Amalfi", "solar", 5900, [["Dorado con café", "#c9a14a", "#6b4530", `${S}amalfi-dorado-con-cafe-frente.webp`, 2, 1], ["Plateado con gris", "#c3c7cb", "#6d7276", `${S}amalfi-plateado-con-gris-frente.webp`, null, 1]]],
@@ -24,15 +26,17 @@ export const FRAMES: Seed[] = [
   ["Perla", "optical", 4900, [["Cristal nacarado", "#e8e4df", null, `${O}perla-cristal-nacarado.webp`, 4, 1], ["Fucsia nacarado", "#c94f86", null, `${O}perla-fucsia-nacarado.webp`, null, 1]]],
   ["Manhattan", "optical", null, [["Negro con plateado", "#1d1d1f", "#c3c7cb", `${O}manhattan-negro-con-plateado.webp`, null, 1]]],
   ["Kensington", "optical", 5400, [["Azul", "#2f4a78", null, `${O}kensington-azul.webp`, 2, 1]]],
-  ["Ámbar", "optical", 4800, []],
+  ["Riviera", "optical", 4800, []],
 ];
+const SLUG: Record<string, string> = { Riviera: "cat-eye-ambar", Brera: "cat-eye-mosaico" };
 export const SETTINGS: Settings = { lensBasico: 3000, lensAntirreflejo: 4000, lensFiltroAzul: 7000, packaging: 500, shipping: 4600, feeBp: 380, creditCap: 100, creditClp: 20 };
+const RIVIERA = parseFrameModel(riviera)!;
 const EXTRA: Record<LensOption, number> = { basico: 0, antirreflejo: 10_000, "filtro-azul": 20_000 };
 const COMUNAS: [string, string][] = [["Quilicura", "Metropolitana"], ["Maipú", "Metropolitana"], ["Santiago", "Metropolitana"], ["Puente Alto", "Metropolitana"], ["Viña del Mar", "Valparaíso"], ["Quilpué", "Valparaíso"], ["Rancagua", "O'Higgins"], ["Concepción", "Biobío"], ["La Serena", "Coquimbo"]];
 
 export function products(): Product[] {
   return FRAMES.map(([name, use, cost, colors], i) => ({
-    id: productId(i), slug: name.toLowerCase(), name, use, status: "published", isSample: true, pairPriceClp: 28_000, framePriceClp: null, frameCostClp: cost,
+    id: productId(i), slug: SLUG[name] ?? `${use === "solar" ? "sol" : "optico"}-${name.toLowerCase()}`, name, use, status: "published", isSample: true, pairPriceClp: 28_000, framePriceClp: null, frameCostClp: cost,
     image: colors[0]?.[3] ?? "/products/ambar.webp", model: null,
     variants: colors.map(([n, hex, hex2, image], v) => ({ id: variantId(i, v), name: n, hex, hex2, image })),
   }));
@@ -105,7 +109,8 @@ export function movements(now: Date, all: Order[]): Movement[] {
 export function jobs(now: Date): ModelJob[] {
   const ago = (d: number) => new Date(now.getTime() - d * DAY).toISOString();
   return [
-    { id: uuid("ffff0000", 1), productId: productId(1), origin: "fotos", license: "propia", status: "revision", photos: ["/products/sol-havana-carey-frente.webp", "/products/sol-havana-dorado-con-beige-posterior.webp"], options: DEFAULT_OPTIONS, estimatedCredits: 35, consumedCredits: 35, progress: 100, draftUrl: "/api/admin/demo/modelo?tono=carey", sizeBytes: null, error: null, createdAt: ago(1), submittedAt: ago(1) },
+    // Este modelo sí es de un marco de la tienda: hecho en Blender a partir de sus fotos y de sus medidas 53-16-144.
+    { id: uuid("ffff0000", 1), productId: productId(10), origin: "blender", license: "propia", status: "revision", photos: ["/products/ambar.webp", "/products/tryon-ambar.webp", "/products/riviera-ambiente.webp", "/products/riviera-cerrado.webp"], options: DEFAULT_OPTIONS, estimatedCredits: null, consumedCredits: null, progress: 100, draftUrl: RIVIERA.glbUrl, frame: RIVIERA, sizeBytes: RIVIERA.sizeBytes, error: null, createdAt: ago(0), submittedAt: null },
     { id: uuid("ffff0000", 2), productId: productId(3), origin: "fotos", license: "propia", status: "fallido", photos: ["/products/sol-brooklyn-dorado-con-cafe-frente.webp"], options: DEFAULT_OPTIONS, estimatedCredits: 35, consumedCredits: 0, progress: 0, draftUrl: null, sizeBytes: null, error: "Meshy no pudo leer las fotos. No cobró créditos.", createdAt: ago(3), submittedAt: ago(3) },
   ];
 }

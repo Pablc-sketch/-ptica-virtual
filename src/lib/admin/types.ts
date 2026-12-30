@@ -1,4 +1,5 @@
 import type { OrderStatus } from "./order-status";
+import type { FrameModel } from "@/lib/model3d/frame-model";
 import type { ModelJobStatus, ModelOptions } from "./model-options";
 
 export type LensOption = "basico" | "antirreflejo" | "filtro-azul";
@@ -22,7 +23,7 @@ export type Variant = { id: string; name: string; hex: string; hex2: string | nu
 export type Product = {
   id: string; slug: string; name: string; status: "draft" | "published" | "archived"; use: "optical" | "solar"; isSample: boolean;
   pairPriceClp: number | null; framePriceClp: number | null; frameCostClp: number | null; image: string | null; variants: Variant[];
-  model: { verified: boolean; url: string; origin: "fotos" | "archivo"; license: ModelLicense; sizeBytes: number | null } | null;
+  model: { verified: boolean; url: string; origin: ModelOrigin; license: ModelLicense; sizeBytes: number | null } | null;
 };
 export type StockItem = { id: string; productId: string; variantId: string | null; onHand: number; minStock: number };
 export type MovementKind = "entrada" | "salida" | "ajuste" | "venta" | "devolucion";
@@ -33,9 +34,12 @@ export type Settings = {
   packaging: number | null; shipping: number | null; feeBp: number | null; creditCap: number; creditClp: number | null;
 };
 
+export type ModelOrigin = "fotos" | "archivo" | "blender";
 export type ModelLicense = "propia" | "cc-by-meshy";
 export type ModelJob = {
-  id: string; productId: string; origin: "fotos" | "archivo"; license: ModelLicense; status: ModelJobStatus;
+  id: string; productId: string; origin: ModelOrigin; license: ModelLicense; status: ModelJobStatus;
+  /** Solo en los hechos con Blender: medidas, puntos de anclaje, partes supuestas y giro renderizado. */
+  frame?: FrameModel | null;
   photos: string[]; options: ModelOptions; estimatedCredits: number | null; consumedCredits: number | null;
   progress: number; draftUrl: string | null; sizeBytes: number | null; error: string | null; createdAt: string; submittedAt: string | null;
 };

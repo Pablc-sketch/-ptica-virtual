@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { PerspectiveCamera, Vector3 } from "three";
-import { fitDistance, fitTurn, type V3 } from "@/lib/admin/view-fit";
+import { fitDistance, fitTurn, type V3 } from "@/lib/model3d/view-fit";
 
 const HALF: V3 = [0.86, 0.32, 0.95]; // un marco con las varillas abiertas
 const FROM: V3[] = [[0, 0.1, 3], [2, 0.7, 2.2], [3, 0.1, 0.01], [0, 0.2, -3], [0, 3, 0.4]];

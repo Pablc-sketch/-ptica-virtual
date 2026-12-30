@@ -1,0 +1,8 @@
+{
+  "slug": "cat-eye-mosaico", "nombre": "Brera", "foto": "public/products/tryon-mosaico.webp",
+  "medidas": { "calibre": 53, "puente": 16, "varilla": 144, "comprobadas": false },
+  "frente": { "espesor": 4.6, "curva": 340, "cristal": true },
+  "color": { "tipo": "foto" },
+  "varilla": { "altura": 15.5, "metal": null, "laca": null, "punta": 0 },
+  "supuesto": ["Todas las medidas: el calibre 53, el puente 16 y la varilla 144 están copiados del Riviera", "Espesor y curva del frente", "Varillas completas", "Cómo sigue el dibujo por el canto y por atrás"]
+}
