@@ -11,6 +11,7 @@ export type { CatalogImage, CatalogProduct } from "@/lib/catalog-types";
 const WITHHELD = new Set(["sol-palazzo", "sol-havana"]);
 const sellable = (p: CatalogProduct) => p.images.length > 0 && !WITHHELD.has(p.slug);
 
+export const CATALOG_TAG = "catalogo";
 const SELECT =
   "id, slug, name, description, price_clp, pair_base_price_clp, is_sample, use, frame_shape, material, color, gender, lens_width_mm, bridge_mm, temple_mm, " +
   "brands(name), product_images(path, alt, position, verified, kind, variant_id, view), product_models(glb_path, verified), " +
@@ -28,14 +29,18 @@ export async function getProductSeo(): Promise<Record<string, ProductSeoRow>> {
     return Object.fromEntries((data ?? []).map((r) => [r.product_id as string, { title: r.title, description: r.description, sort_order: r.sort_order }]));
   } catch { return {}; }
 }
+/** El catálogo es igual para todos, así que se lee sin sesión y se guarda por minutos: la página sale lista desde el servidor. */
+const reader = () => anonClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!, { auth: { persistSession: false } });
 export async function getPublishedProducts(): Promise<CatalogProduct[]> {
-  const supabase = await createClient();
-  const { data, error } = await supabase
+  "use cache";
+  cacheLife("minutes"); cacheTag(CATALOG_TAG);
+  const { data, error } = await reader()
     .from("products")
     .select(SELECT)
     .eq("status", "published")
     .order("created_at", { ascending: false })
     .limit(200)
+    .abortSignal(AbortSignal.timeout(8000))
     .overrideTypes<Row[], { merge: false }>();
   if (error) throw new Error("catalog_unavailable");
   const seo = await getProductSeo(), at = (p: CatalogProduct) => seo[p.id]?.sort_order ?? Infinity;
@@ -51,8 +56,9 @@ export async function getComparisonProducts(ids: string[]): Promise<CatalogProdu
 }
 
 export async function getPublishedProduct(slug: string): Promise<CatalogProduct | null> {
-  const supabase = await createClient();
-  const { data, error } = await supabase
+  "use cache";
+  cacheLife("minutes"); cacheTag(CATALOG_TAG);
+  const { data, error } = await reader()
     .from("products")
     .select(SELECT)
     .eq("status", "published")

@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { clp } from "@/lib/format";
+import { PRICES } from "@/lib/store-price";
 import { SECTIONS, TONES, type Pickable, type SiteContent } from "@/lib/admin/content";
 
 /** Esquema de la portada con las fotos y textos del borrador. La vista exacta la da la tienda; aquí se revisan orden, largo y contraste. */
@@ -8,7 +9,7 @@ export function ContentPreview({ c, frames }: { c: SiteContent; frames: Pickable
   const [wide, setWide] = useState(false), [i, setI] = useState(0);
   const slides = c.hero.slides.filter((s) => s.visible), s = slides[Math.min(i, slides.length - 1)], f = s && frames.find((x) => x.slug === s.productSlug);
   const pic = (slug: string, color: string | null) => { const p = frames.find((x) => x.slug === slug); return (color ? p?.colors.find((x) => x.name === color)?.image : null) ?? p?.image ?? ""; };
-  const prices = frames.flatMap((x) => (x.priceClp ? [x.priceClp] : [])), from = prices.length ? clp(Math.min(...prices)) : "(falta el precio)";
+  const from = clp(PRICES.optical); // el mismo "desde" que muestra la tienda
   const src = s ? pic(s.productSlug, s.color) : "";
   return (
     <section aria-label="Vista previa">
