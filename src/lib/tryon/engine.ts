@@ -2,7 +2,7 @@ import type { TryOnFrame } from "@/lib/tryon-catalog";
 import { flatPlacement, PoseFilter, pupils, realScale, Settled, type Pt, type Size } from "./pose";
 import type { Fit, Stage } from "./stage";
 
-export type Hint = "" | "cargando" | "sin-cara" | "lejos" | "cerca" | "oscuro" | "sin-ajuste";
+export type Hint = "" | "cargando" | "sin-cara" | "lejos" | "cerca" | "oscuro" | "sin-ajuste" | "sin-motor";
 export type State = { mode: "espera" | "camara" | "foto"; hint: Hint; flat: boolean; measured: boolean; error: "" | "permiso" | "sin-camara" | "ocupada" | "imagen" | "cortada" };
 type Reply = { id: number; pts?: Pt[] | null; m?: number[] | null; ms?: number; bitmap: ImageBitmap; error?: boolean };
 export type Nudge = { size: number; up: number; x: number; y: number };
@@ -64,7 +64,7 @@ export class Engine {
       this.still = bmp; this.fitTo({ width: bmp.width, height: bmp.height }); this.back.getContext("2d")!.drawImage(bmp, 0, 0);
       const r = await this.ask(await createImageBitmap(bmp, this.small(1024)), 0, true); r?.bitmap.close();
       if (run !== this.run) return;
-      if (!r || r.error || !r.pts || !r.m) { this.pts = null; this.m = null; this.set({ hint: "sin-ajuste" }); return this.paint(); }
+      if (!r || r.error || !r.pts || !r.m) { this.pts = null; this.m = null; this.set({ hint: !r || r.error ? "sin-motor" : "sin-ajuste" }); return this.paint(); }
       this.pts = r.pts; this.m = r.m; this.measure(r.pts, r.m); this.light(); this.set({ hint: "", measured: true }); this.paint();
     } catch { if (run === this.run) { this.stop(); this.set({ ...START, flat: this.state.flat, error: "imagen" }); } }
   }
@@ -132,7 +132,7 @@ export class Engine {
     const c = this.flat.getContext("2d")!; c.clearRect(0, 0, this.size.width, this.size.height);
     if (this.stage && (this.m || !live)) this.stage.draw(live ? this.m : null, fit);
     else this.stage?.draw(null, fit);
-    if (!live || (this.stage && this.m) || !(this.state.flat || this.state.hint === "sin-ajuste")) return;
+    if (!live || (this.stage && this.m) || !(this.state.flat || this.state.hint.startsWith("sin-ajuste") || this.state.hint === "sin-motor")) return;
     this.flatDraw(c, f);
   }
   private flatDraw(c: CanvasRenderingContext2D, f: TryOnFrame) {

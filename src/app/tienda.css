@@ -328,7 +328,7 @@
 .to-ask { position:absolute; inset:0; display:grid; grid-template-rows:minmax(0,1fr) auto; }
 .to-ask .fp { align-self:center; justify-self:center; width:min(86%,92svh); }
 .to-ask>div { padding:0 clamp(20px,4vw,56px) 44px; }
-.to-ask h2 { font-size:clamp(38px,4.6vw,72px); }
+.to-ask .to-h { margin:0; max-width:none; font-family:var(--display); font-size:clamp(38px,4.6vw,72px); line-height:1.04; }
 .to-ask p { margin-top:10px; font-size:18px; max-width:52ch; }
 .to-ask .to-error { font-weight:600; color:#7d2f0f; }
 .to-cta { display:flex; flex-wrap:wrap; gap:10px; margin-top:20px; }
@@ -352,7 +352,7 @@
   .to { display:block; }
   .to-stage { height:min(66svh,130vw); min-height:380px; }
   .to-stage.is-on { position:sticky; top:66px; z-index:4; }
-  .to-ask>div { padding-bottom:22px; } .to-ask p { font-size:16px; } .to-ask h2 { font-size:36px; } .to-cta { margin-top:14px; } .to-cta>* { flex:1; padding-inline:14px; font-size:16px; }
+  .to-ask>div { padding-bottom:22px; } .to-ask p { font-size:16px; } .to-ask .to-h { font-size:36px; } .to-cta { margin-top:14px; } .to-cta>* { flex:1; padding-inline:14px; font-size:16px; }
   .to-panel { padding:16px 20px 48px; }
   .to-panel h1 { font-size:34px; } .to-what { margin-top:-12px; }
   .to-rail { display:flex; overflow-x:auto; margin-inline:-20px; padding-inline:20px; scrollbar-width:none; } .to-rail button { flex:0 0 112px; }

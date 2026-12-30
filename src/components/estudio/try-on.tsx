@@ -10,7 +10,7 @@ import { FramePhoto } from "./frame-photo";
 
 const HINT: Record<Hint, string> = {
   "": "", cargando: "Preparando el probador. La primera vez demora un poco.", "sin-cara": "Ponte de frente, con toda la cara a la vista.", lejos: "Acércate un poco.", cerca: "Aléjate un poco.", oscuro: "Falta luz. Ponte frente a una ventana.",
-  "sin-ajuste": "No encontramos la cara. Mueve el marco con el dedo o prueba otra foto.",
+  "sin-ajuste": "No encontramos la cara. Mueve el marco con el dedo o prueba otra foto.", "sin-motor": "Este equipo no pudo ubicar tus ojos. Mueve el marco con el dedo.",
 };
 const ERROR: Record<Exclude<State["error"], "">, string> = {
   permiso: "Tu navegador bloqueó la cámara. Dale permiso en el candado de la dirección, o usa una foto.", "sin-camara": "No encontramos una cámara en este equipo. Puedes usar una foto.", ocupada: "Otra aplicación está usando la cámara. Ciérrala y vuelve a intentar.",
@@ -40,7 +40,7 @@ export function TryOn({ frames, initial, prices }: { frames: TryOnFrame[]; initi
     const b = await engine.current?.shot(mirror); if (!b) return;
     const url = URL.createObjectURL(b); urls.current.push(url); setShots((v) => [{ id: Date.now(), url, name: f.name, color: f.color, href }, ...v].slice(0, 6));
   }
-  const drag = useRef<{ x: number; y: number; w: number; h: number; nx: number; ny: number } | null>(null), loose = s.hint === "sin-ajuste";
+  const drag = useRef<{ x: number; y: number; w: number; h: number; nx: number; ny: number } | null>(null), loose = s.hint === "sin-ajuste" || s.hint === "sin-motor";
   const down = (e: PointerEvent<HTMLDivElement>) => { const n = engine.current?.nudge; if (!loose || !n) return; const r = e.currentTarget.getBoundingClientRect(); e.currentTarget.setPointerCapture(e.pointerId); drag.current = { x: e.clientX, y: e.clientY, w: r.width, h: r.height, nx: n.x, ny: n.y }; };
   const move = (e: PointerEvent) => { const d = drag.current; if (d) engine.current?.adjust({ x: d.nx + ((e.clientX - d.x) / d.w) * (mirror ? -1 : 1), y: d.ny + (e.clientY - d.y) / d.h }); };
 
@@ -55,7 +55,7 @@ export function TryOn({ frames, initial, prices }: { frames: TryOnFrame[]; initi
             <div className="to-ask">
               <FramePhoto key={f.thumb} src={f.thumb} alt={`${f.name}, ${f.color}`} sizes="(max-width: 960px) 100vw, 60vw" priority className="pv-in" />
               <div>
-                <h2>Míralo en tu cara</h2>
+                <p className="to-h">Míralo en tu cara</p>
                 <p>Tu imagen se queda en este equipo. No se sube, no se guarda y la cámara se apaga cuando cierras.</p>
                 {s.error && <p role="alert" className="to-error">{ERROR[s.error]}</p>}
                 <div className="to-cta"><button type="button" className="btn-solid" onClick={camera}>Encender la cámara</button><button type="button" className="btn-line" onClick={() => file.current?.click()}>Usar una foto</button></div>
