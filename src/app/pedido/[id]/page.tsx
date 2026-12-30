@@ -61,7 +61,7 @@ async function Prescription({ o, token }: { o: OrderView; token: string }) {
 /** Vista de prueba: lo que haría administración en el panel. */
 function DemoReview({ o, token }: { o: OrderView; token: string }) {
   const go = (extra: number | null, label: string) => <form action={simulateReview.bind(null, o.id, token, extra)}><SubmitButton busy="Un momento…" className="btn btn-ghost w-full">{label}</SubmitButton></form>;
-  return <section className="box mt-8 max-w-md"><h2 className="text-xl">Prueba: revisa como si fueras la óptica</h2><div className="mt-3 grid gap-2">{go(0, "Confirmar el mismo precio")}{go(7000, `Confirmar ${clp(7000)} más por par`)}{go(null, "Pedir otra receta")}</div></section>;
+  return <section className="box mt-8 max-w-md"><h2 className="text-xl">Prueba: revisa como si fueras la óptica</h2><div className="mt-3 grid gap-2">{go(0, "Confirmar el mismo precio")}{go(7000, `Subir ${clp(7000)} por par`)}{go(null, "Pedir otra receta")}</div></section>;
 }
 
 async function Claim({ o, token }: { o: OrderView; token: string }) {
@@ -104,7 +104,7 @@ async function Pedido({ params, searchParams }: PageProps<"/pedido/[id]">) {
         <ul className="divide-y divide-line border-b border-line">
           {o.items.map((i, n) => <li key={n} className="flex justify-between gap-4 pb-3 pt-3 text-sm first:pt-0"><span>{i.quantity > 1 && `${i.quantity} × `}<strong>{i.name}</strong><span className="block text-muted">{[i.color, lensLabel(i.kind, i.lens, i.use)].filter(Boolean).join(". ")}</span></span><span className="whitespace-nowrap">{clp(i.line_total)}</span></li>)}
         </ul>
-        <dl className="mt-4 grid grid-cols-[1fr_auto] gap-y-2 text-sm">
+        <dl className="mt-4 grid grid-cols-[1fr_auto] gap-x-4 gap-y-2 text-sm [&_dd]:text-right">
           <dt>Subtotal</dt><dd>{clp(o.subtotal)}</dd><dt>{o.shipping_label ?? "Entrega"}</dt><dd>{o.shipping ? clp(o.shipping) : "Sin costo"}</dd>
           <dt className="border-t border-line pt-3 text-lg font-semibold">{paid ? "Pagado" : "Total"}</dt><dd className="border-t border-line pt-3 text-lg font-semibold">{clp(o.total)}</dd>
           {o.refunded > 0 && <><dt>Devuelto</dt><dd>{clp(o.refunded)}</dd></>}

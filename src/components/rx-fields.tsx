@@ -101,7 +101,7 @@ function Pair({ rx, p, n, problem }: { rx: Rx; p: RxPair; n: number; problem: Rx
           <label className="mt-3 flex items-center gap-2"><input type="checkbox" className="h-5 w-5" checked={d.prism} onChange={(e) => set({ prism: e.target.checked })} />Mi receta indica prisma</label>
         </>}
         {d.mode === "foto" && <div>
-          <label className="block">Foto o PDF de tu receta<input type="file" accept="image/*,application/pdf" className="mt-2 block w-full text-sm" onChange={(e) => void pick(e.target.files?.[0])} /></label>
+          <label className="block">Foto o PDF de tu receta<input type="file" accept="image/*,application/pdf" className="rx-file" onChange={(e) => void pick(e.target.files?.[0])} /></label>
           <p className="rx-help">Completa, derecha y con luz, que se lean todos los números.</p>
           <p role="status" className="mt-2 text-sm font-medium">{d.busy ? "Preparando la foto…" : d.file ? "Archivo listo para enviar." : d.note}</p>
         </div>}
@@ -118,7 +118,7 @@ export function RxFields({ rx, problem, heading = "Tu receta" }: { rx: Rx; probl
   return (
     <fieldset><legend className="mb-3 text-2xl">{heading}</legend>
       <div className="grid gap-6">{rx.pairs.map((p, n) => <Pair key={p.key} rx={rx} p={p} n={n} problem={problem} />)}</div>
-      <label className="mt-5 flex items-start gap-2 text-sm"><input type="checkbox" name="receta-acepto" required className="mt-1 h-5 w-5" aria-invalid={problem?.why === "permiso" || undefined} /><span>Autorizo que usen mi receta para revisar y fabricar estos lentes. Es un dato de salud: solo la ve quien administra la óptica y la borramos si no terminas la compra.</span></label>
+      <label className="mt-5 flex items-start gap-2 text-sm"><input type="checkbox" name="receta-acepto" required className="mt-1 h-5 w-5 flex-none" aria-invalid={problem?.why === "permiso" || undefined} /><span>Autorizo que usen mi receta para revisar y fabricar estos lentes. Es un dato de salud: solo la ve quien administra la óptica y la borramos si no terminas la compra.</span></label>
       {problem?.why === "permiso" && <p role="alert" className="mt-1 text-sm font-medium text-olive">{WHY.permiso}</p>}
     </fieldset>
   );

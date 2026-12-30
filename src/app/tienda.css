@@ -277,6 +277,8 @@ main { min-height:78svh; }
 .rx-help { margin-top:7px; font-size:14px; line-height:1.45; color:var(--muted); }
 .rx-common-add { margin-top:22px; max-width:340px; }
 .rx-explainer { margin:20px 0; border-block:1px solid var(--line); } .rx-explainer summary { padding:14px 0; cursor:pointer; font-weight:500; } .rx-explainer dl { padding-bottom:16px; display:grid; gap:8px; } .rx-explainer dl div { display:grid; grid-template-columns:60px 1fr; } .rx-explainer dt { font-weight:600; } .rx-explainer dd { color:var(--muted); }
+.rx-file { width:100%; margin-top:8px; font-size:15px; color:var(--muted); cursor:pointer; }
+.rx-file::file-selector-button { min-height:48px; margin-right:14px; padding:0 18px; border:1px solid var(--ink); border-radius:var(--r); background:#fff; color:var(--ink); font-family:inherit; font-size:16px; font-weight:600; cursor:pointer; }
 .rx-dp-fields { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:12px; }
 .rx-confirm { display:flex; gap:12px; margin-top:22px; } .rx-confirm input { flex:none; width:22px; height:22px; margin-top:2px; }
 .rx-summary { position:sticky; top:100px; padding:28px; border-radius:var(--r); background:var(--petroleo); color:#fff; }
@@ -293,7 +295,7 @@ main { min-height:78svh; }
 .power-dialog header,.power-dialog footer { display:flex; justify-content:space-between; gap:16px; } .power-dialog h3 { font-size:22px; }
 .power-close { width:44px; height:44px; font-size:30px; line-height:1; cursor:pointer; }
 .power-signs { display:flex; gap:8px; margin:16px 0; } .power-signs button { flex:1; min-height:48px; border:1px solid var(--line); border-radius:var(--r); cursor:pointer; } .power-signs button[aria-pressed=true],.power-values button[aria-pressed=true] { background:var(--ink); color:#fff; border-color:var(--ink); }
-.power-values { display:grid; grid-template-columns:repeat(5,1fr); gap:6px; max-height:320px; overflow-y:auto; padding:2px; } .power-values button { min-height:46px; border:1px solid var(--line); border-radius:4px; background:#fff; font-variant-numeric:tabular-nums; cursor:pointer; }
+.power-values { display:grid; grid-template-columns:repeat(auto-fill,minmax(58px,1fr)); gap:6px; max-height:320px; overflow:hidden auto; padding:2px; } .power-values button { min-height:46px; border:1px solid var(--line); border-radius:4px; background:#fff; font-variant-numeric:tabular-nums; cursor:pointer; }
 .power-dialog footer { margin-top:16px; } .power-dialog footer button { min-height:44px; text-decoration:underline; text-underline-offset:4px; cursor:pointer; }
 
 @media (max-width:1100px) { .ct-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } .np-needs { grid-template-columns:1fr 1fr; } .np-needs button { min-height:360px; } .quote-layout { grid-template-columns:1fr; } }
