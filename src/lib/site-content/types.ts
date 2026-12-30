@@ -17,6 +17,8 @@ export type SiteContent = {
   closeup: { title: string; text: string; productSlug: string };
   collections: Collection[];
   /** Retrato entre los marcos del catálogo y junto al probador. */
-  catalogBreak: Break | null;
-  portrait: Media;
+  catalogBreak?: Break | null;
+  portrait?: Media;
 };
+/** Lo que recibe la tienda: siempre completo, aunque el panel todavía no edite el retrato ni la pausa del catálogo. */
+export type LiveContent = SiteContent & { catalogBreak: Break | null; portrait: Media };

@@ -4,10 +4,11 @@ import dynamic from "next/dynamic";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useId, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
 import { addToCart } from "@/lib/cart";
 import { CompareButton } from "@/components/compare-button";
 import { clp } from "@/lib/format";
+import { track } from "@/lib/visits";
 import { FavButton } from "./fav-button";
 import { FramePhoto } from "./frame-photo";
 
@@ -24,6 +25,7 @@ export function ProductView({ id, slug, name, kind, solar, colors, scenes, lense
   const [n, setN] = useState(initial);
   const [lens, setLens] = useState(lenses[0]?.id ?? null);
   const group = useId();
+  useEffect(() => track("ficha", id), [id]);
   const [mode, setMode] = useState<"foto" | "3d">("foto");
   const [slide, setSlide] = useState(0);
   const rail = useRef<HTMLDivElement>(null);

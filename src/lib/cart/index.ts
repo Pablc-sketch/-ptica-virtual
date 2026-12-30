@@ -1,5 +1,6 @@
 "use client";
 
+import { track } from "@/lib/visits";
 import { useSyncExternalStore } from "react";
 import { cartKey, MAX_LINES, MAX_PER_LINE, parseCart } from "@/lib/checkout/pricing";
 import type { CartItem, LensChoice } from "@/lib/checkout/types";
@@ -46,6 +47,7 @@ export function addToCart(item: CartItem): boolean {
   const next = parseCart([...cart(), item]);
   if (!next.some((x) => cartKey(x) === cartKey(item))) return false;
   write(KEY, next);
+  track("carrito", item.productId);
   return true;
 }
 export function setCartQuantity(key: string, quantity: number) {

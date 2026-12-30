@@ -111,8 +111,8 @@ describe("generar en modo real, con Meshy simulado", () => {
     at(["Curva de las varillas"]); await (await real()).reviewJob(J, true); expect(h.tables.product_models[0]).toMatchObject({ accuracy: "referencial" });
     at([]); await (await real()).reviewJob(J, true, true); expect(h.tables.product_models[0]).toMatchObject({ accuracy: "comprobado" });
   });
-  it("mientras la compra no esté conectada, no se ofrece devolver desde aquí", async () => {
-    const a = await real(); expect((await a.money("o")).ready).toBe(false); expect((await a.refund({ id: J, orderId: "o", paymentId: "1", amountClp: 1000, reason: "x" })).error).toContain("No se devolvió nada");
+  it("sin las claves de Mercado Pago no se ofrece devolver ni se devuelve nada", async () => {
+    const a = await real(); expect((await a.money("o")).ready).toBe(false); expect((await a.refund({ id: J, orderId: J, paymentId: "1", amountClp: 1000, reason: "x" })).error).toContain("No se devolvió nada");
     h.role = "ventas"; const v = await real(); expect(await v.money("o")).toEqual({ ready: false, payments: [], refunds: [] }); expect((await v.refund({ id: J, orderId: "o", paymentId: "1", amountClp: 1000, reason: "x" })).error).toContain("Solo un administrador");
   });
 });

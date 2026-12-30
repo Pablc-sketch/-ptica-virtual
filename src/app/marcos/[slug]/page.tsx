@@ -6,7 +6,7 @@ import { ComparisonBar } from "@/components/comparison-bar";
 import { Measures } from "@/components/estudio/measures";
 import { ProductView, type ViewColor, type ViewLens } from "@/components/estudio/product-view";
 import { Tile } from "@/components/estudio/tile";
-import { getPublishedProduct, getPublishedProducts, getPublishedVariantProductSlug } from "@/lib/catalog";
+import { getProductSeo, getPublishedProduct, getPublishedProducts, getPublishedVariantProductSlug } from "@/lib/catalog";
 import type { CatalogProduct } from "@/lib/catalog-types";
 import { frameCopy } from "@/lib/frame-copy";
 import { frameModel } from "@/lib/frame-models";
@@ -29,8 +29,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   try {
     const p = await getPublishedProduct(slug);
     if (!p) return {};
-    const n = shortName(p.name);
-    return { title: n, description: `${n}: marco ${[p.material?.toLowerCase(), p.frameShape?.toLowerCase()].filter(Boolean).join(", ")}. ${productPrice(p).text}.`.replace("marco .", "") };
+    const n = shortName(p.name), seo = (await getProductSeo())[p.id];
+    return { title: seo?.title ? { absolute: seo.title } : n, description: seo?.description ?? `${n}: marco ${[p.material?.toLowerCase(), p.frameShape?.toLowerCase()].filter(Boolean).join(", ")}. ${productPrice(p).text}.`.replace("marco .", "") };
   } catch { return {}; }
 }
 

@@ -359,3 +359,4 @@
   .to-go { order:1; } .to-fine { order:2; } .to-faces { order:3; } .to-panel>.fine { order:4; }
   .to-shots ul { grid-template-columns:1fr 1fr; }
 }
+.cf-from { margin-top:26px; font-size:18px; } .cf-from b { font-weight:600; }

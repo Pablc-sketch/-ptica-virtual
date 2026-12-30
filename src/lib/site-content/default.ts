@@ -1,8 +1,8 @@
-import type { SiteContent } from "./types";
+import type { LiveContent } from "./types";
 
 const scene = (file: string, alt: string, focal: [number, number] = [50, 50]) => ({ src: `/products/${file}.webp`, alt, focal, staged: true });
 
-export const DEFAULT_CONTENT: SiteContent = {
+export const DEFAULT_CONTENT: LiveContent = {
   announcement: null,
   hero: {
     title: "Elige bien. Los vas a usar todos los días.",

@@ -67,6 +67,7 @@ export function ChooseLens({ product: p, extras, floor, stock, initialColor, ini
             <div className="opt">{offered.map((x) => <label key={x.id} className={treatment === x.id ? "is-on" : ""}><input type="radio" name={`${id}t`} checked={treatment === x.id} onChange={() => setTreatment(x.id)} /><span><strong>{x.name}</strong><small>{x.note}</small></span><b>{x.id === floor ? "Incluido" : `+ ${clp(extras[x.id] - extras[floor])}`}</b></label>)}</div>
             <p className="fine">Fotocromáticos y polarizados se cotizan: <a className="lnk" href={`${WHATSAPP}${encodeURIComponent(`Hola, quiero cotizar ${name} con cristales fotocromáticos o polarizados.`)}`}>pregúntanos</a>. ¿Quieres ver el precio con tu graduación? <Link className="lnk" href={`/cotizar-receta?marco=${p.slug}`}>Calcúlalo aquí</Link>.</p>
           </fieldset>)}
+        {!need && !solar && base > 0 && <p className="cf-from">El par parte en <b>{clp(first)}</b>, con marco y cristales. Aquí ves cómo cambia mientras eliges.</p>}
         {need === "varias" && <div className="cf-step cf-new cf-ask"><h2>Esto lo vemos contigo</h2><p>Para bifocales y multifocales necesitamos la distancia de cada ojo y la altura con el marco puesto. No se puede sacar de una foto, así que te cotizamos sin costo.</p><a href={quote} className="btn-solid">Pedir cotización por WhatsApp</a></div>}
         {lens && price != null && (
           <section className="cf-sum" aria-labelledby={`${id}s`}><h2 id={`${id}s`} className="sr-only">Tu par</h2>

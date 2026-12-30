@@ -37,7 +37,7 @@ try {
   for (const o of [base, prod]) for (let i = 0; i < 80; i++) { try { await fetch(`${o}/pedido`); break; } catch { await new Promise((r) => setTimeout(r, 150)); } }
   if (!actionId("startCheckout")) throw new Error("no se encontraron las acciones del servidor");
   const rx = { productId: A, variantId: V, quantity: 2, lens: { kind: "receta", use: "lejos", treatment: "antirreflejo", prescription: "subir_despues" } }, sun = { productId: B, variantId: null, quantity: 1, lens: { kind: "sol" } };
-  const choose = await page("/comprar/prueba-optico"); check(choose.status === 200 && choose.html.includes("Agregar al carrito") && choose.html.includes("$38.000"), "elegir cristales muestra el precio");
+  const choose = await page("/comprar/prueba-optico?para=lejos"); check((await page("/comprar/prueba-optico")).html.includes("$38.000"), "el precio se ve antes de elegir"); check(choose.status === 200 && choose.html.includes("Agregar al carrito") && choose.html.includes("$38.000"), "elegir cristales muestra el precio");
   check((await page("/comprar/prueba-sol")).html.includes("$28.000"), "lentes de sol muestran su precio");
   for (const p of ["/carrito", "/comprar", "/pedido", "/mi-cuenta"]) check((await page(p)).status === 200, `${p} responde`);
   check((await page("/carrito")).html.includes("Compra de prueba"), "la prueba está rotulada");

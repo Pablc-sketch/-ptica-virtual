@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from "react";
 import { Engine, type Hint, type State } from "@/lib/tryon/engine";
 import { TONES, toneFor } from "@/lib/studio";
+import { track } from "@/lib/visits";
 import type { TryOnFrame } from "@/lib/tryon-catalog";
 import { FramePhoto } from "./frame-photo";
 
@@ -33,8 +34,8 @@ export function TryOn({ frames, initial, prices }: { frames: TryOnFrame[]; initi
   }, []);
   const pick = (x: TryOnFrame) => { setId(x.id); void engine.current?.choose(x); };
   const fresh = () => { setSize(100); setUp(0); };
-  const camera = () => { fresh(); setMirror(true); void engine.current?.camera(); };
-  const photo = (src: Blob | string) => { fresh(); setMirror(false); void engine.current?.photo(src); };
+  const camera = () => { track("probador", f.productId); fresh(); setMirror(true); void engine.current?.camera(); };
+  const photo = (src: Blob | string) => { track("probador", f.productId); fresh(); setMirror(false); void engine.current?.photo(src); };
   async function snap() {
     const b = await engine.current?.shot(mirror); if (!b) return;
     const url = URL.createObjectURL(b); urls.current.push(url); setShots((v) => [{ id: Date.now(), url, name: f.name, color: f.color, href }, ...v].slice(0, 6));

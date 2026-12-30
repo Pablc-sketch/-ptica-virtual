@@ -30,15 +30,16 @@ export type Row = {
   use?: "optical" | "solar";
   product_variants?: { id: string; color_name: string; color_hex: string; color_hex_2: string | null; position: number; status: string }[] | null;
   product_models:
-    | { glb_path: string; verified: boolean }
-    | { glb_path: string; verified: boolean }[]
+    | { glb_path: string; verified: boolean; variant_id?: string | null }
+    | { glb_path: string; verified: boolean; variant_id?: string | null }[]
     | null;
 };
 
 // Adaptador DB -> forma de la UI. Solo se exponen fotos verificadas y modelos GLB verificados.
 export function adapt(r: Row): CatalogProduct {
   const brand = Array.isArray(r.brands) ? r.brands[0] : r.brands;
-  const model = Array.isArray(r.product_models) ? r.product_models[0] : r.product_models;
+  // Con varios colores hay un modelo por color: aquí solo vale el que sirve para todos o el único que existe.
+  const models = [r.product_models ?? []].flat(), model = models.length === 1 ? models[0] : models.find((m) => !m.variant_id);
   const visible = [...(r.product_images ?? [])]
     .filter((i) => i.verified || (r.is_sample && i.kind === "retouched"))
     .sort((a, b) => a.position - b.position);

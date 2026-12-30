@@ -1,21 +1,11 @@
-// Contenido que se edita en "Portada". Mismos tipos que src/lib/site-content/types.ts de la tienda; al integrar, estos se reemplazan por aquellos.
-export const TONES = { salvia: "#c4cfcb", rosado: "#e0c5b8", menta: "#c3d2cb", miel: "#e3cfae", piedra: "#cac7be", musgo: "#cdd3bd", cielo: "#c9d3da", durazno: "#e6cdb9", lago: "#b9c9d2" } as const;
-export type Tone = keyof typeof TONES;
-export type Media = { src: string; alt: string; focal: [number, number]; staged: boolean };
-export type HeroSlide = { id: string; productSlug: string; color: string | null; word: string; tone: Tone; visible: boolean };
-export type Tile = { productSlug: string; color: string | null; size: "marco" | "escena"; media: Media | null };
-export type Collection = { slug: string; title: string; text: string; href: string; cover: Media; productSlugs: string[]; visible: boolean };
-export const SECTIONS = { hero: "Portada", novedades: "Vitrina de marcos", materiales: "Un marco en sus colores", colecciones: "Colecciones", probador: "Probador", cristales: "Cristales", pasos: "Cómo comprar" } as const;
-export type SectionId = keyof typeof SECTIONS;
+// Contenido que se edita en "Portada". Los tipos son los de la tienda: una sola forma para lo que se edita y lo que se muestra.
+import type { SectionId, SiteContent } from "@/lib/site-content/types";
+import type { Media } from "@/lib/site-content/types";
+import { TONES } from "@/lib/studio";
+export { TONES, type Tone } from "@/lib/studio";
+export type { Collection, HeroSlide, Media, SectionId, SiteContent, Tile } from "@/lib/site-content/types";
+export const SECTIONS = { hero: "Portada", novedades: "Vitrina de marcos", materiales: "Un marco en sus colores", colecciones: "Colecciones", probador: "Probador", cristales: "Cristales", pasos: "Cómo comprar" } as const satisfies Record<SectionId, string>;
 export type Link = { label: string; href: string };
-export type SiteContent = {
-  announcement: { text: string; href: string | null } | null;
-  hero: { title: string; text: string; cta: Link; secondary: Link | null; slides: HeroSlide[]; autoplayMs: number | null };
-  sections: { id: SectionId; visible: boolean }[];
-  showcase: { title: string; tiles: Tile[] };
-  closeup: { title: string; text: string; productSlug: string };
-  collections: Collection[];
-};
 export type ContentVersion = { id: number; status: "borrador" | "publicado" | "anterior"; body: SiteContent; createdAt: string; publishedAt: string | null; by: string | null };
 export type ContentState = { published: ContentVersion | null; draft: ContentVersion | null; history: ContentVersion[] };
 /** Marcos que se pueden mostrar: solo publicados. */

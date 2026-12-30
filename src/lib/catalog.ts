@@ -1,3 +1,5 @@
+import { createClient as anonClient } from "@supabase/supabase-js";
+import { cacheLife, cacheTag } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { adapt, type Row } from "@/lib/catalog-adapt";
 import type { CatalogProduct } from "@/lib/catalog-types";
@@ -14,6 +16,18 @@ const SELECT =
   "brands(name), product_images(path, alt, position, verified, kind, variant_id, view), product_models(glb_path, verified), " +
   "product_variants(id, color_name, color_hex, color_hex_2, position, status)";
 
+export type ProductSeoRow = { title: string | null; description: string | null; sort_order: number | null };
+/** Orden y textos para Google que se editan en el panel. Sin esa tabla en la base, queda vacío y nada cambia. */
+export async function getProductSeo(): Promise<Record<string, ProductSeoRow>> {
+  "use cache";
+  cacheLife("minutes"); cacheTag("catalogo-seo");
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL, key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+  if (!url || !key) return {};
+  try {
+    const { data } = await anonClient(url, key, { auth: { persistSession: false } }).from("product_seo").select("product_id, title, description, sort_order").limit(500).abortSignal(AbortSignal.timeout(4000));
+    return Object.fromEntries((data ?? []).map((r) => [r.product_id as string, { title: r.title, description: r.description, sort_order: r.sort_order }]));
+  } catch { return {}; }
+}
 export async function getPublishedProducts(): Promise<CatalogProduct[]> {
   const supabase = await createClient();
   const { data, error } = await supabase
@@ -24,7 +38,8 @@ export async function getPublishedProducts(): Promise<CatalogProduct[]> {
     .limit(200)
     .overrideTypes<Row[], { merge: false }>();
   if (error) throw new Error("catalog_unavailable");
-  return (data ?? []).map(adapt).filter(sellable);
+  const seo = await getProductSeo(), at = (p: CatalogProduct) => seo[p.id]?.sort_order ?? Infinity;
+  return (data ?? []).map(adapt).filter(sellable).sort((a, b) => (at(a) === at(b) ? 0 : at(a) - at(b)));
 }
 
 // Comparison requests only the chosen published rows, never the entire catalogue.

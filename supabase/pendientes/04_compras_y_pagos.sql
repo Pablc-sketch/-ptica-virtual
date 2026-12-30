@@ -5,11 +5,7 @@
 begin;
 
 -- ---------- Quién ve pedidos ----------
--- Un solo lugar para abrir pedidos al rol de ventas cuando exista: el panel redefine esta función.
-create or replace function public.can_view_orders()
-returns boolean language sql stable security definer set search_path = '' as $$ select public.is_admin(); $$;
-revoke all on function public.can_view_orders() from public;
-grant execute on function public.can_view_orders() to anon, authenticated;
+-- can_view_orders() (administración o ventas) la crea la 03. Esta migración va después y solo la usa.
 
 create or replace function private.check_server(p_secret text)
 returns void language plpgsql stable security definer set search_path = '' as $$

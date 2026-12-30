@@ -12,6 +12,7 @@ export default function PrivacidadPage() {
           <tr><th scope="row">Favoritos, carrito y comparación</th><td>Que los encuentres al volver</td><td>Solo en tu navegador</td></tr>
           <tr><th scope="row">Nombre, correo, celular y dirección</th><td>Preparar, entregar y responder por tu compra</td><td>Nuestra base de datos</td></tr>
           <tr><th scope="row">Correo y contraseña de tu cuenta</th><td>Que entres a ver tus pedidos. La contraseña se guarda cifrada y no la vemos</td><td>Nuestro servicio de acceso</td></tr>
+          <tr><th scope="row">Visitas</th><td>Saber qué marcos se miran más. Es una clave al azar que cambia cada día, sin tu nombre ni tu dirección de internet</td><td>Nuestra base de datos, 30 días</td></tr>
           <tr><th scope="row">Pedido y estado del pago</th><td>Entregar, dar garantía y cumplir con la contabilidad</td><td>Nuestra base de datos</td></tr>
         </tbody></table><p>Usamos solo las cookies que necesita la página para mantener tu sesión y tu compra. No hay cookies de publicidad.</p></section>
       <section id="receta"><h2>Tu receta</h2><p>Es un dato de salud, así que la tratamos aparte. La pedimos solo si compras lentes con aumento y nos autorizas a revisarla. El archivo queda en un espacio privado y se abre con un enlace que dura un minuto. Aceptamos JPG, PNG, WebP o PDF de hasta 4 MB.</p><p>Puedes borrarla tú desde <Link href="/mi-cuenta" className="lnk">Mi cuenta</Link>. Si ya fabricamos tus lentes, puede que debamos conservar un registro para responder por la garantía.</p></section>

@@ -28,16 +28,16 @@ const done = (error: { message: string; code?: string } | null, ok: string): Res
 type PrivateRow = { note: string | null; cost_frame_clp: number | null; cost_lens_clp: number | null; cost_packaging_clp: number | null; cost_shipping_clp: number | null; cost_fee_clp: number | null; stock_result: StockResult | null };
 type OrderRow = {
   id: string; created_at: string; paid_at: string | null; status: OrderStatus; product_id: string; variant_id: string | null; product_name: string; color_name: string | null;
-  lens_option: LensOption | null; needs_prescription: boolean; quantity: number; unit_price_clp: number; total_clp: number; buyer_name: string; buyer_email: string; buyer_phone: string;
+  lens_option: LensOption | null; needs_prescription: boolean; quantity: number; unit_price_clp: number; total_clp: number; refunded_clp?: number | null; buyer_name: string; buyer_email: string; buyer_phone: string;
   ship_to: Order["shipTo"] | null; mp_payment_id: string | null; carrier: string | null; tracking_code: string | null; shipped_at: string | null; delivered_at: string | null;
   store_order_private: PrivateRow | PrivateRow[] | null;
 };
-const ORDER_SELECT = "id, created_at, paid_at, status, product_id, variant_id, product_name, color_name, lens_option, needs_prescription, quantity, unit_price_clp, total_clp, buyer_name, buyer_email, buyer_phone, ship_to, mp_payment_id, carrier, tracking_code, shipped_at, delivered_at, store_order_private(note, cost_frame_clp, cost_lens_clp, cost_packaging_clp, cost_shipping_clp, cost_fee_clp, stock_result)";
+const ORDER_SELECT = "id, created_at, paid_at, status, product_id, variant_id, product_name, color_name, lens_option, needs_prescription, quantity, unit_price_clp, total_clp, refunded_clp, buyer_name, buyer_email, buyer_phone, ship_to, mp_payment_id, carrier, tracking_code, shipped_at, delivered_at, store_order_private(note, cost_frame_clp, cost_lens_clp, cost_packaging_clp, cost_shipping_clp, cost_fee_clp, stock_result)";
 function toOrder(r: OrderRow): Order {
   const p = one(r.store_order_private);
   return {
     id: r.id, createdAt: r.created_at, paidAt: r.paid_at, status: r.status, productId: r.product_id, variantId: r.variant_id, productName: r.product_name, colorName: r.color_name,
-    lens: r.lens_option, needsRx: r.needs_prescription, quantity: r.quantity, unitClp: r.unit_price_clp, totalClp: r.total_clp, buyerName: r.buyer_name, buyerEmail: r.buyer_email,
+    lens: r.lens_option, needsRx: r.needs_prescription, quantity: r.quantity, unitClp: r.unit_price_clp, totalClp: r.total_clp, refundedClp: r.refunded_clp ?? 0, buyerName: r.buyer_name, buyerEmail: r.buyer_email,
     buyerPhone: r.buyer_phone, shipTo: r.ship_to ?? {}, paymentId: r.mp_payment_id, carrier: r.carrier, tracking: r.tracking_code, shippedAt: r.shipped_at, deliveredAt: r.delivered_at,
     costs: { frame: p?.cost_frame_clp ?? null, lens: p?.cost_lens_clp ?? null, packaging: p?.cost_packaging_clp ?? null, shipping: p?.cost_shipping_clp ?? null, fee: p?.cost_fee_clp ?? null },
     stockResult: p?.stock_result ?? null, note: p?.note ?? null,
@@ -81,11 +81,10 @@ export async function supabaseData(): Promise<AdminData> {
       if (role !== "admin") return none;
       const [p, r] = await Promise.all([db.from("store_payments").select("mp_payment_id, amount_clp, refunded_clp").eq("order_id", orderId).eq("status", "approved"), db.from("store_refunds").select("id, mp_payment_id, amount_clp, reason, status, created_at").eq("order_id", orderId).order("created_at")]);
       if (isMissingMigration(p.error?.code) || isMissingMigration(r.error?.code)) return none; // la compra con pagos registrados llega con su propia migración
-      return { ready: refundOrder !== null, payments: must(p).map((x) => ({ id: x.mp_payment_id, amountClp: x.amount_clp, refundedClp: x.refunded_clp })), refunds: must(r).map((x) => ({ id: x.id, paymentId: x.mp_payment_id, amountClp: x.amount_clp, reason: x.reason, status: x.status as Refund["status"], at: x.created_at })) };
+      return { ready: Boolean(process.env.MP_ACCESS_TOKEN && process.env.PAYMENTS_SECRET), payments: must(p).map((x) => ({ id: x.mp_payment_id, amountClp: x.amount_clp, refundedClp: x.refunded_clp })), refunds: must(r).map((x) => ({ id: x.id, paymentId: x.mp_payment_id, amountClp: x.amount_clp, reason: x.reason, status: x.status as Refund["status"], at: x.created_at })) };
     },
     async refund(i) {
       if (role !== "admin") return { error: REFUND_ERROR.not_admin };
-      if (!refundOrder) return { error: REFUND_ERROR.unavailable };
       const r = await refundOrder(i);
       return r.ok ? { ok: r.status === "aprobada" ? "Dinero devuelto" : "Devolución enviada a Mercado Pago" } : { error: REFUND_ERROR[r.reason] };
     },
