@@ -3,7 +3,7 @@ import type { LiveContent, Scene } from "./types";
 const scene = (file: string, alt: string, focal: [number, number] = [50, 50]) => ({ src: `/products/${file}.webp`, alt, focal, staged: true });
 
 // Escenas vacías y generadas. Encima va la foto real del marco, multiplicada: el color casi no cambia (docs/entrega-integracion.md).
-const place = (name: "papel" | "marfil", floor: string, desktop: Scene["spot"]["desktop"], mobile: Scene["spot"]["mobile"]): Scene => ({
+const place = (name: "papel" | "marfil" | "gris", floor: string, desktop: Scene["spot"]["desktop"], mobile: Scene["spot"]["mobile"]): Scene => ({
   desktop: { src: `/escenas/${name}.webp`, alt: "", focal: [72, 50], staged: true }, mobile: { src: `/escenas/${name}-m.webp`, alt: "", focal: [60, 100], staged: true }, spot: { desktop, mobile }, floor,
 });
 
@@ -18,7 +18,7 @@ export const DEFAULT_CONTENT: LiveContent = {
     slides: [
       { id: "riviera", productSlug: "cat-eye-ambar", color: null, word: "Riviera", tone: "salvia", visible: true, scene: place("papel", "#e6ddd1", [71.2, 65.5, 53.7], [56.5, 63.3, 77.1]) },
       { id: "riva", productSlug: "sol-riva", color: "Dorado con ámbar", word: "Riva", tone: "rosado", visible: true, scene: place("marfil", "#d3bba0", [72.9, 60.4, 44.7], [64.8, 63.4, 70.6]) },
-      { id: "perla", productSlug: "optico-perla", color: "Fucsia nacarado", word: "Perla", tone: "menta", visible: true, scene: place("papel", "#e6ddd1", [71.2, 67.3, 47.5], [56.5, 64.1, 76.0]) },
+      { id: "perla", productSlug: "optico-perla", color: "Fucsia nacarado", word: "Perla", tone: "menta", visible: true, scene: place("gris", "#cbc2b9", [73.5, 58.6, 44], [66, 62.9, 70]) },
       { id: "manhattan", productSlug: "optico-manhattan", color: "Azul noche con dorado", word: "Manhattan", tone: "miel", visible: true, scene: place("marfil", "#d3bba0", [72.9, 59.3, 44.6], [64.8, 62.6, 70.5]) },
     ],
   },
