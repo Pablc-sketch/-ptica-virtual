@@ -6,7 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getSession } from "@/lib/session";
 import { formatAddress } from "@/lib/addresses";
 
-export const metadata: Metadata = { title: "Tu selección" };
+export const metadata: Metadata = { title: "Pide tu cotización" };
 
 // Se puede cotizar sin cuenta; con sesión se ofrecen las direcciones guardadas.
 async function Gate() {
@@ -27,8 +27,8 @@ async function Gate() {
 export default function CotizarPage() {
   return (
     <main className="container-page">
-      <div className="page-heading"><div><h1>Tu selección</h1></div><p className="heading-note">Te confirmamos los cristales, el envío y el total antes de que pagues.</p></div>
-      <div className="quote-layout"><Suspense fallback={<p role="status" className="text-muted">Cargando tu selección…</p>}><Gate /></Suspense><aside className="quote-note"><h2>No pagas nada todavía</h2><p>Revisamos tu receta y confirmamos el valor completo antes de cualquier pago.</p><ol><li><span>01</span>Elige tus marcos</li><li><span>02</span>Revisamos tu receta</li><li><span>03</span>Confirmamos el total y el despacho</li><li><span>04</span>Pagas con Mercado Pago y despachamos</li></ol></aside></div>
+      <div className="page-heading"><div><h1>Pide tu cotización</h1></div><p className="heading-note">Te confirmamos los cristales, el envío y el total antes de que pagues.</p></div>
+      <div className="quote-layout"><Suspense fallback={<p role="status" className="text-muted">Cargando tu selección…</p>}><Gate /></Suspense><aside className="quote-note"><h2>No pagas nada todavía</h2><p>Revisamos tu receta y confirmamos el valor completo antes de cualquier pago.</p><ol><li>Elige tus marcos</li><li>Revisamos tu receta</li><li>Confirmamos el total y el despacho</li><li>Pagas con Mercado Pago y despachamos</li></ol></aside></div>
     </main>
   );
 }

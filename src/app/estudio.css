@@ -265,7 +265,7 @@ main:not(.st)+.ft,#contenido:not(:has(.st))+.ft { margin-top:80px; }
 .ft-main { display:flex; justify-content:space-between; align-items:center; gap:28px; padding-block:56px 48px; border-bottom:1px solid #ffffff2e; }
 .ft-main p { font-family:var(--display); font-size:clamp(30px,3.6vw,54px); line-height:1.08; max-width:18ch; }
 .ft-main .btn-solid { flex:none; }
-.ft-cols { display:grid; grid-template-columns:1fr 1fr 1.6fr; gap:32px; padding-block:40px 48px; }
+.ft-cols { display:grid; grid-template-columns:1fr 1fr 1fr 1.5fr; gap:32px; padding-block:40px 48px; }
 .ft-cols h2 { font-size:15px; font-weight:400; letter-spacing:0; line-height:1.5; color:#a9bdb9; margin-bottom:8px; }
 .ft-cols nav { display:grid; align-content:start; justify-items:start; }
 .ft-cols nav a { padding:7px 0; }
@@ -273,12 +273,6 @@ main:not(.st)+.ft,#contenido:not(:has(.st))+.ft { margin-top:80px; }
 .ft-brand { justify-self:end; max-width:330px; }
 .ft-brand .brand-mark { width:max-content; padding:14px 16px; border-radius:var(--r); background:#fff; }
 .ft-brand p { margin-top:16px; color:#c9d8d4; font-size:15px; }
-
-/* Páginas que todavía no pasan al diseño nuevo: heredan letra, tinta y botones. */
-.display,.page-heading h1,.rx-heading h1,.reading-page>h1 { text-transform:none; letter-spacing:-.012em; line-height:1.04; }
-.btn,.product-detail .product-info>.btn,.product-card>.btn { border-radius:var(--r); background:var(--petroleo); border-color:var(--petroleo); font-weight:500; }
-.btn:hover { background:var(--brasa); }
-.btn-ghost,.product-card>.btn-ghost { background:none; border:1px solid var(--petroleo); color:var(--petroleo); }
 
 @media (max-width:1180px) {
   .hd>.wrap { grid-template-columns:1fr auto; }

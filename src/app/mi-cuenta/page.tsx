@@ -193,7 +193,7 @@ async function Content({ searchParams }: { searchParams: SP }) {
   const session = await getSession(supabase);
   if (session.status === "unavailable") {
     return (
-      <div role="alert" className="max-w-md border border-line bg-white/60 p-6">
+      <div role="alert" className="max-w-md box">
         <h2 className="text-2xl">No pudimos verificar tu sesión</h2>
         <p className="mt-2 text-muted">El servicio de acceso no respondió. No es un problema de tu cuenta: inténtalo de nuevo en un momento.</p>
         {/* Recarga completa a propósito: reintenta la consulta al servidor. */}

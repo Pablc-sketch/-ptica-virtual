@@ -6,7 +6,6 @@ import { clearSelection, setQuantity, toggleSelection, useSelection } from "@/li
 import { clp } from "@/lib/format";
 import { productPrice } from "@/lib/product-price";
 import { REGIONES } from "@/lib/addresses";
-import { FrameOutline } from "@/components/frame-outline";
 import {PhoneInput,ContactInput} from '@/components/contact-input';
 
 type Line = { id: string; name: string; price_clp: number | null; pair_base_price_clp?: number | null; is_sample?: boolean; use?: "optical" | "solar" };
@@ -88,7 +87,7 @@ export function QuoteForm({ open, account, sessionUnavailable = false }: { open:
 
   if (state === "done") {
     return (
-      <div role="status" className="border border-line bg-white/60 p-8">
+      <div role="status" className="box">
         <h2 className="text-3xl">Recibimos tu cotización</h2>
         <p className="mt-3 text-muted">Te contactaremos para revisar tu receta y confirmar el total. Esto no es una compra.</p>
         <Link href="/marcos" className="btn mt-6">Seguir mirando</Link>
@@ -99,10 +98,9 @@ export function QuoteForm({ open, account, sessionUnavailable = false }: { open:
   if (selection.length === 0) {
     return (
       <div className="empty-selection">
-        <div className="empty-icon w-32"><FrameOutline /></div>
-        <h2>Tu próxima mirada empieza aquí.</h2>
-        <p>Tu selección está vacía. Explora el catálogo y agrega los marcos que quieras conocer mejor.</p>
-        <Link href="/marcos" className="btn">Explorar marcos <span aria-hidden="true">↗</span></Link>
+        <h2 className="text-3xl">No tienes marcos por cotizar</h2>
+        <p className="mt-3 mb-6 text-muted">Arma tus lentes y agrégalos al carrito. Desde ahí nos pides la cotización.</p>
+        <Link href="/marcos" className="btn">Ver los marcos</Link>
       </div>
     );
   }
@@ -135,9 +133,9 @@ export function QuoteForm({ open, account, sessionUnavailable = false }: { open:
       <section aria-labelledby="datos">
         <h2 id="datos" className="mb-4 text-2xl">Tus datos</h2>
         {sessionUnavailable ? (
-          <p role="alert" className="border border-line bg-white/60 p-5 text-sm">No pudimos verificar tu sesión. Recarga la página en un momento.</p>
+          <p role="alert" className="box text-sm">No pudimos verificar tu sesión. Recarga la página en un momento.</p>
         ) : !open ? (
-          <div className="border border-line bg-sage/40 p-5" role="status">
+          <div className="box" role="status">
             <p className="font-medium">Las cotizaciones todavía no están abiertas.</p>
             <p className="mt-1 text-sm text-muted">Tu selección queda guardada en este dispositivo. Aún no puedes enviarla.</p>
           </div>
@@ -172,7 +170,7 @@ export function QuoteForm({ open, account, sessionUnavailable = false }: { open:
             <label>Comentarios<textarea name="notes" maxLength={2000} className="field mt-1" /></label>
             <label className="flex items-start gap-2 text-sm">
               <input type="checkbox" name="consent" required className="mt-1 h-5 w-5 accent-olive" />
-              <span>Acepto que usen mis datos para responder esta cotización. Leí el <Link href="/privacidad" className="underline">aviso de privacidad (borrador)</Link>.</span>
+              <span>Acepto que usen mis datos para responder esta cotización. Leí el <Link href="/privacidad" className="underline">aviso de privacidad</Link>.</span>
             </label>
             {state === "error" && <p role="alert" className="text-sm text-red-700">{message}</p>}
             {!canSubmit && lines !== null && <p role="status" className="text-sm">Esta selección necesita comprobar precio o disponibilidad antes del envío.</p>}

@@ -3,7 +3,8 @@ import { Brand } from "@/components/brand";
 
 const COLS: [string, [string, string][]][] = [
   ["Comprar", [["/marcos", "Todos los marcos"], ["/marcos?categoria=sol", "Lentes de sol"], ["/sin-aumento", "Para la pantalla"], ["/configurar", "Arma tus lentes"], ["/probador", "Probador"]]],
-  ["Ayuda", [["/como-funciona", "Cómo funciona"], ["/guia", "Leer tu receta"], ["/cristales", "Cristales y precios"], ["/ayuda", "Preguntas"], ["/privacidad", "Privacidad"]]],
+  ["Ayuda", [["/como-funciona", "Cómo funciona"], ["/guia", "Leer tu receta"], ["/cristales", "Cristales y precios"], ["/cuidados", "Cuida tus lentes"], ["/ayuda", "Preguntas"], ["/contacto", "Contacto"]]],
+  ["Tu compra", [["/pedido", "Mis pedidos"], ["/mi-cuenta", "Mi cuenta"], ["/cambios-y-garantia", "Cambios y garantía"], ["/condiciones", "Condiciones de venta"], ["/privacidad", "Privacidad"]]],
 ];
 export function SiteFooter() {
   return (

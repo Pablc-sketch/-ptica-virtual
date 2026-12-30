@@ -2,10 +2,12 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { MAX_PER_LINE, removeFromCart, setCartQuantity, useCart } from "@/lib/cart";
 import type { PricedCart } from "@/lib/checkout/types";
 import { clp } from "@/lib/format";
+import { replaceSelection } from "@/lib/local-store";
+import { TONES, toneFor } from "@/lib/studio";
 import { quoteCart } from "./actions";
 
 export type Quote = { items: string; cart: PricedCart; open: boolean; demo: boolean } | { items: string; failed: true };
@@ -38,18 +40,20 @@ export function CartView() {
       <button type="button" className="btn mt-4" onClick={retry}>Calcular de nuevo</button></div>
   );
   const { cart, open } = quote;
+  // Con el cobro cerrado, la cotización parte con lo que ya está en el carrito.
+  const toQuote = () => { const n = new Map<string, number>(); for (const i of items) n.set(i.productId, Math.min(10, (n.get(i.productId) ?? 0) + i.quantity)); replaceSelection([...n].map(([id, quantity]) => ({ id, quantity }))); };
   return (
     <div className="grid gap-10 pb-16 lg:grid-cols-[1.6fr_1fr]">
       <ul className="divide-y divide-line border-y border-line" aria-busy={!fresh}>
         {cart.lines.map((l) => (
-          <li key={l.key} className="grid grid-cols-[96px_1fr] gap-4 py-5 sm:grid-cols-[132px_1fr]">
-            <div className="checkout-preview relative aspect-[4/3] self-start overflow-hidden">{l.image && <Image src={l.image.url} alt={l.image.alt} fill sizes="132px" className="object-contain" />}</div>
+          <li key={l.key} className="grid grid-cols-[112px_1fr] gap-4 py-6 sm:grid-cols-[200px_1fr] sm:gap-6">
+            <div className="checkout-preview relative aspect-[4/3] self-start overflow-hidden" style={{ "--tone": TONES[toneFor(l.color)] } as CSSProperties}>{l.image && <Image src={l.image.url} alt={l.image.alt} fill sizes="200px" className="object-contain" />}</div>
             <div className="min-w-0">
               <div className="flex flex-wrap items-baseline justify-between gap-x-4">
                 <h2 className="text-xl">{l.slug ? <Link href={`/marcos/${l.slug}`}>{l.name}</Link> : l.name}</h2>
                 <strong className="whitespace-nowrap">{l.lineClp === null ? "" : clp(l.lineClp)}</strong>
               </div>
-              <p className="text-sm text-muted">{[l.color, l.lensLabel].filter(Boolean).join(" · ")}</p>
+              <p className="text-sm text-muted">{[l.color, l.lensLabel].filter(Boolean).join(", ")}</p>
               {l.problem ? <p role="alert" className="mt-2 border-l-2 border-olive pl-3 text-sm font-medium">{l.problem} Quítalo o cámbialo para seguir.</p>
                 : <p className="mt-1 text-xs text-muted">{STOCK_TEXT[l.availability.state]}</p>}
               <div className="mt-3 flex items-center gap-4">
@@ -64,13 +68,13 @@ export function CartView() {
           </li>
         ))}
       </ul>
-      <aside className="self-start border border-line bg-white/60 p-6 lg:sticky lg:top-28" aria-label="Resumen">
+      <aside className="self-start box lg:sticky lg:top-28" aria-label="Resumen">
         <p className="flex items-baseline justify-between text-lg"><span>Subtotal</span><strong aria-live="polite">{clp(cart.subtotalClp)}</strong></p>
-        <p className="mt-2 text-sm text-muted">El despacho se suma en el siguiente paso, antes de pagar.</p>
+        <p className="mt-2 text-sm text-muted">El envío se suma en el paso siguiente. Lo ves antes de pagar.</p>
         {cart.units > 10 && <p role="alert" className="mt-3 text-sm">Puedes comprar hasta 10 lentes por pedido.</p>}
         {!open && <p role="status" className="mt-4 border-l-2 border-olive pl-3 text-sm">El pago en línea aún no está activo. Puedes pedirnos una cotización sin costo.</p>}
         {open && cart.ready && fresh ? <Link href="/comprar" className="btn mt-5 w-full">Continuar con la compra</Link>
-          : open ? <button type="button" className="btn mt-5 w-full" disabled>Continuar con la compra</button> : <Link href="/cotizar" className="btn mt-5 w-full">Pedir cotización</Link>}
+          : open ? <button type="button" className="btn mt-5 w-full" disabled>Continuar con la compra</button> : <Link href="/cotizar" onClick={toQuote} className="btn mt-5 w-full">Pedir cotización</Link>}
         <Link href="/marcos" className="btn btn-ghost mt-3 w-full">Seguir mirando</Link>
       </aside>
     </div>

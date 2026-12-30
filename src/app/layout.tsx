@@ -2,8 +2,8 @@ import {Suspense} from "react";
 import type { Metadata } from "next";
 import { Belleza, Hanken_Grotesk } from "next/font/google";
 import "./globals.css";
-import "./interior.css";
 import "./estudio.css";
+import "./tienda.css";
 import { SiteShell } from "@/components/site-shell";
 
 
@@ -17,7 +17,7 @@ export const metadata: Metadata = {
     locale: "es_CL",
     siteName: "Óptica Global",
     title: "Óptica Global",
-    description: "Marcos ópticos y lentes de sol. Encuentra tu estilo y cotiza tus cristales con revisión profesional.",
+    description: "Lentes con tu receta, de sol y para la pantalla. Eliges el marco, ves el precio completo y te llegan a la casa.",
     images: [{ url: "/img/banner-optico.webp", width: 1536, height: 1024, alt: "Óptica Global: estilo y visión, imagen de campaña" }],
   },
   twitter: {
@@ -27,8 +27,7 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
   icons: { icon: "/brand/logo-original.png" },
   title: { default: "Óptica Global: lentes con tu receta, a tu casa", template: "%s · Óptica Global" },
-  description:
-    "Marcos ópticos y lentes de sol. Elige tu estilo, compara colores y cotiza tus cristales con revisión profesional de tu receta.",
+  description: "Lentes con tu receta, de sol y para la pantalla. Eliges el marco, ves el precio completo y te llegan a la casa.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

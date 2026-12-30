@@ -8,7 +8,7 @@ export default function PrivacidadPage() {
     <Info title="Privacidad" intro="Qué guardamos, para qué, y cómo pedir que lo borremos." toc={[["resumen", "En corto"], ["datos", "Qué guardamos"], ["receta", "Tu receta"], ["camara", "Tu cara y tu cámara"], ["quien", "Quién más los ve"], ["derechos", "Tus derechos"], ["responsable", "Responsable"]]}>
       <section id="resumen"><h2>En corto</h2><ul><li>Puedes mirar y comprar sin crear una cuenta.</li><li>Tu receta la ven tú y quien la revisa. Nadie más.</li><li>Tu cara nunca sale de tu equipo.</li><li>No vendemos ni regalamos tus datos.</li></ul></section>
       <section id="datos"><h2>Qué guardamos</h2>
-        <table className="in-table"><thead><tr><th scope="col">Dato</th><th scope="col">Para qué</th><th scope="col">Dónde</th></tr></thead><tbody>
+        <table className="in-table is-wide"><thead><tr><th scope="col">Dato</th><th scope="col">Para qué</th><th scope="col">Dónde</th></tr></thead><tbody>
           <tr><th scope="row">Favoritos, carrito y comparación</th><td>Que los encuentres al volver</td><td>Solo en tu navegador</td></tr>
           <tr><th scope="row">Nombre, correo, celular y dirección</th><td>Preparar, entregar y responder por tu compra</td><td>Nuestra base de datos</td></tr>
           <tr><th scope="row">Correo y contraseña de tu cuenta</th><td>Que entres a ver tus pedidos. La contraseña se guarda cifrada y no la vemos</td><td>Nuestro servicio de acceso</td></tr>

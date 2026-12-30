@@ -30,7 +30,7 @@ async function Simulator({ searchParams }: Pick<PageProps<"/comprar/simulador">,
           <form action={simulatePayment.bind(null, id, token, "rejected")}><SubmitButton busy="Un momento…" className="btn btn-ghost w-full">Rechazar el pago</SubmitButton></form>
         </div>
       </section>
-      <section className="border border-line bg-white/60 p-6">
+      <section className="box">
         <h2 className="text-xl">Lo que recibiría Lentia al aprobarse</h2>
         <ul className="mt-3 list-disc pl-5 text-sm">{lentia.lineas.map((x, i) => <li key={i}>{x}</li>)}{lentia.despacho > 0 && <li>Despacho: {clp(lentia.despacho)}</li>}</ul>
         <p className="mt-3 text-sm">Venta por {clp(lentia.total)} y abono digital por {clp(lentia.abono)}. Nada de esto se envía en la prueba.</p>

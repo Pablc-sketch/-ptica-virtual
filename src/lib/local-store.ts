@@ -54,6 +54,9 @@ function write(key: string, value: unknown) {
   listeners.forEach((l) => l());
 }
 
+/** Deja la selección de cotización igual al carrito. */
+export function replaceSelection(items: SelectionItem[]) { write(KEYS.seleccion, items); }
+
 function subscribe(cb: () => void) {
   listeners.add(cb);
   const onStorage = (e: StorageEvent) => {

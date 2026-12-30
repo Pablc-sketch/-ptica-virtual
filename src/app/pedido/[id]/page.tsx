@@ -103,9 +103,9 @@ async function Pedido({ params, searchParams }: PageProps<"/pedido/[id]">) {
         <p className="mt-6 text-sm"><a className="underline" href={`${WHATSAPP}${encodeURIComponent(`Hola, necesito ayuda con mi pedido ${ref}.`)}`}>Ayuda con este pedido</a></p>
         <p className="mt-2 text-xs text-muted">Guarda este enlace: con él puedes volver a ver tu pedido. No lo compartas.</p>
       </div>
-      <aside className="self-start border border-line bg-white/60 p-6" aria-label="Detalle del pedido">
+      <aside className="self-start box" aria-label="Detalle del pedido">
         <ul className="divide-y divide-line border-b border-line">
-          {o.items.map((i, n) => <li key={n} className="flex justify-between gap-4 pb-3 pt-3 text-sm first:pt-0"><span>{i.quantity > 1 && `${i.quantity} × `}<strong>{i.name}</strong><span className="block text-muted">{[i.color, lensLabel(i.kind, i.lens, i.use)].filter(Boolean).join(" · ")}</span></span><span className="whitespace-nowrap">{clp(i.line_total)}</span></li>)}
+          {o.items.map((i, n) => <li key={n} className="flex justify-between gap-4 pb-3 pt-3 text-sm first:pt-0"><span>{i.quantity > 1 && `${i.quantity} × `}<strong>{i.name}</strong><span className="block text-muted">{[i.color, lensLabel(i.kind, i.lens, i.use)].filter(Boolean).join(", ")}</span></span><span className="whitespace-nowrap">{clp(i.line_total)}</span></li>)}
         </ul>
         <dl className="mt-4 grid grid-cols-[1fr_auto] gap-y-2 text-sm">
           <dt>Subtotal</dt><dd>{clp(o.subtotal)}</dd><dt>{o.shipping_label ?? "Entrega"}</dt><dd>{o.shipping ? clp(o.shipping) : "Sin costo"}</dd>

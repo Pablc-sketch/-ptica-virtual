@@ -95,8 +95,8 @@ export function PrescriptionUpload({ quotes, replacesId, context }: { quotes: { 
   }
 
   if (sent) return (
-    <section className="border border-line bg-white/70 p-6 md:p-8" aria-labelledby="receta-recibida">
-      <p className="eyebrow mb-4">Envío recibido</p>
+    <section className="box" aria-labelledby="receta-recibida">
+      <p className="eyebrow mb-4">Listo</p>
       <h3 ref={heading} tabIndex={-1} id="receta-recibida" className="text-3xl focus:outline-none">Tu receta ya está en tu cuenta.</h3>
       <p role="status" className="mt-4 text-muted">Un profesional revisará tu receta para preparar la cotización de tus lentes.</p>
       <p className="mt-4 border-l-2 border-olive pl-4 text-sm">Consulta su estado en Mis recetas. Si necesitamos un archivo más claro, podrás ver allí el motivo.</p>
@@ -105,11 +105,11 @@ export function PrescriptionUpload({ quotes, replacesId, context }: { quotes: { 
   );
 
   return (
-    <form onSubmit={submit} className="border border-line bg-white/70" aria-busy={busy}>
+    <form onSubmit={submit} className="box !p-0" aria-busy={busy}>
       <ol aria-label="Pasos para enviar tu receta" className="grid grid-cols-3 border-b border-line">
         {STEPS.map((label, i) => <li key={label} aria-current={step === i ? "step" : undefined}
-          className={`min-w-0 px-3 py-4 text-xs sm:px-5 ${i === step ? "bg-sage text-ink" : "text-muted"}`}>
-          <span className="mb-2 block font-mono text-[11px]">0{i + 1}{i < step ? " · listo" : ""}</span>
+          className={`min-w-0 px-3 py-4 text-sm sm:px-5 ${i === step ? "bg-sage text-ink" : "text-muted"}`}>
+          <span className="block">{i + 1}{i < step ? ", listo" : ""}</span>
           <span className={i === step ? "font-semibold" : ""}>{label}</span>
         </li>)}
       </ol>
@@ -138,7 +138,7 @@ export function PrescriptionUpload({ quotes, replacesId, context }: { quotes: { 
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={preview} alt="Vista previa local de la receta seleccionada" className="max-h-80 w-full object-contain" />
           </div> : <div className="border border-line bg-paper p-5"><span className="eyebrow">Documento PDF</span><p className="mt-2 break-words font-semibold">{file.name}</p><p className="mt-2 text-sm text-muted">Comprueba el PDF original en tu dispositivo. </p></div>}
-          <ul className="my-5 space-y-2 text-sm text-muted"><li>01 · Aparecen las cuatro esquinas del documento.</li><li>02 · El nombre y las indicaciones se pueden leer.</li><li>03 · No faltan páginas ni hay reflejos sobre los datos.</li></ul>
+          <ul className="my-5 space-y-2 text-sm text-muted"><li>Aparecen las cuatro esquinas del documento.</li><li>El nombre y las indicaciones se pueden leer.</li><li>No faltan páginas ni hay reflejos sobre los datos.</li></ul>
           <label className="flex items-start gap-3 border-t border-line pt-4 text-sm"><input type="checkbox" checked={checked} onChange={e => setChecked(e.target.checked)} className="h-5 w-5 shrink-0 accent-olive" /><span>Revisé el archivo que elegí y corresponde a mi receta.</span></label>
         </div>}
 
@@ -153,7 +153,7 @@ export function PrescriptionUpload({ quotes, replacesId, context }: { quotes: { 
         {error && <p role="alert" className="mt-5 border-l-2 border-red-700 bg-red-50 p-3 text-sm text-red-800">{error}</p>}
         <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-5">
           {step > 0 ? <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => go(step - 1)}>Volver</button> : <span className="text-xs text-muted">Envío privado</span>}
-          {step < 2 ? <button type="button" className="btn" disabled={step === 0 ? !file : !checked} onClick={() => go(step + 1)}>Continuar <span aria-hidden="true">→</span></button>
+          {step < 2 ? <button type="button" className="btn" disabled={step === 0 ? !file : !checked} onClick={() => go(step + 1)}>Continuar</button>
             : <button type="submit" className="btn" disabled={busy || !consent}>{busy ? "Enviando archivo…" : "Enviar mi receta"}</button>}
         </div>
         {busy && <p role="status" className="mt-3 text-sm text-muted">Espera a la confirmación antes de salir de esta página.</p>}

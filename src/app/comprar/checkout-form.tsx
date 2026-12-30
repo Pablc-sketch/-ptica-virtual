@@ -108,17 +108,19 @@ export function CheckoutForm({ rates, account }: { rates: ShippingRate[]; accoun
           <label className="mt-3 block">Indicaciones (opcional)<input name="notes" maxLength={300} className="field mt-1" /></label>
         </fieldset>
       </div>
-      <aside className="self-start border border-line bg-white/60 p-6 lg:sticky lg:top-28" aria-label="Resumen de la compra">
+      <aside className="self-start box lg:sticky lg:top-28" aria-label="Resumen de la compra">
         <h2 className="text-2xl">Resumen</h2>
         <ul className="mt-4 divide-y divide-line border-y border-line">
-          {cart.lines.map((l) => <li key={l.key} className="flex justify-between gap-4 py-3 text-sm"><span>{l.item.quantity > 1 && `${l.item.quantity} × `}<strong>{l.name}</strong><span className="block text-muted">{[l.color, l.lensLabel].filter(Boolean).join(" · ")}</span></span><span className="whitespace-nowrap">{l.lineClp === null ? "" : clp(l.lineClp)}</span></li>)}
+          {cart.lines.map((l) => <li key={l.key} className="flex justify-between gap-4 py-3 text-sm"><span>{l.item.quantity > 1 && `${l.item.quantity} × `}<strong>{l.name}</strong><span className="block text-muted">{[l.color, l.lensLabel].filter(Boolean).join(", ")}</span></span><span className="whitespace-nowrap">{l.lineClp === null ? "" : clp(l.lineClp)}</span></li>)}
         </ul>
         <dl className="mt-4 grid grid-cols-[1fr_auto] gap-y-2 text-sm">
-          <dt>Subtotal</dt><dd>{clp(cart.subtotalClp)}</dd><dt>{rate?.method === "retiro" ? "Retiro" : "Despacho"}</dt><dd>{rate ? (rate.priceClp ? clp(rate.priceClp) : "Sin costo") : "Por definir"}</dd>
+          <dt>Subtotal</dt><dd>{clp(cart.subtotalClp)}</dd><dt>{rate?.method === "retiro" ? "Retiro" : "Envío"}</dt><dd>{rate ? (rate.priceClp ? clp(rate.priceClp) : "Sin costo") : "Por definir"}</dd>
           <dt className="border-t border-line pt-3 text-lg font-semibold">Total</dt><dd className="border-t border-line pt-3 text-lg font-semibold" aria-live="polite">{clp(total)}</dd>
         </dl>
-        {items.some((i) => i.lens.kind === "receta") && <p className="mt-4 text-sm text-muted">Después de pagar nos envías tu receta. Un profesional la revisa antes de fabricar; si necesitas otro cristal, te contactamos antes de hacer nada.</p>}
-        <label className="mt-4 flex items-start gap-2 text-sm"><input type="checkbox" name="acepto" required className="mt-1 h-5 w-5" {...bad("acepto")} /><span>Acepto que usen mis datos para procesar y entregar esta compra. Leí el <Link href="/privacidad" className="underline">aviso de privacidad</Link>.</span></label>{msg("acepto")}
+        {/* La norma pide el aviso antes de pagar, destacado y no más chico que el precio. */}
+        <p className="cf-law">{items.some((i) => i.lens.kind === "receta") ? <><strong>Los lentes con tu receta van sin derecho a retracto</strong>, porque se fabrican con tu graduación. La garantía legal de 6 meses corre igual.</> : <><strong>Con derecho a retracto:</strong> tienes 10 días desde que los recibes para arrepentirte, sin uso.</>}</p>
+        {items.some((i) => i.lens.kind === "receta") && <p className="mt-4 text-sm text-muted">Mandas tu receta después de pagar. La revisa un profesional y, si necesitas otro cristal, te avisamos antes de fabricar.</p>}
+        <label className="mt-4 flex items-start gap-2 text-sm"><input type="checkbox" name="acepto" required className="mt-1 h-5 w-5" {...bad("acepto")} /><span>Acepto que usen mis datos para procesar y entregar esta compra. Leí el <Link href="/privacidad" className="underline">aviso de privacidad</Link> y las <Link href="/condiciones" className="underline">condiciones de venta</Link>.</span></label>{msg("acepto")}
         {error && <p role="alert" className="mt-4 border-l-2 border-olive pl-3 text-sm font-medium">{errorText(error)} {["out_of_stock", "items"].includes(error.code) && <Link href="/carrito" className="underline">Volver al carrito</Link>}</p>}
         {!cart.ready && !error && <p role="alert" className="mt-4 text-sm">Hay algo por corregir en tu carrito. <Link href="/carrito" className="underline">Revísalo</Link>.</p>}
         <button className="btn mt-5 w-full" disabled={pending || opening || !rate || !cart.ready || !fresh}>{pending || opening ? "Abriendo el pago…" : `Pagar ${clp(total)}`}</button>
