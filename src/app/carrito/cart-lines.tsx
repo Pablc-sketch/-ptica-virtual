@@ -1,0 +1,78 @@
+"use client";
+
+import Image from "next/image";
+import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
+import { MAX_PER_LINE, removeFromCart, setCartQuantity, useCart } from "@/lib/cart";
+import type { PricedCart } from "@/lib/checkout/types";
+import { clp } from "@/lib/format";
+import { quoteCart } from "./actions";
+
+export type Quote = { items: string; cart: PricedCart; open: boolean; demo: boolean } | { items: string; failed: true };
+/** Pide el precio de hoy cada vez que cambia el carrito. Mientras llega, se mantiene lo anterior. */
+export function useQuote() {
+  const items = useCart(), json = JSON.stringify(items), [quote, setQuote] = useState<Quote | null>(null), [tries, setTries] = useState(0), last = useRef("");
+  useEffect(() => {
+    last.current = json;
+    if (json === "[]") return;
+    quoteCart(JSON.parse(json)).then((r) => { if (last.current === json) setQuote(r.ok ? { items: json, cart: r.cart, open: r.open, demo: r.demo } : { items: json, failed: true }); })
+      .catch(() => { if (last.current === json) setQuote({ items: json, failed: true }); });
+  }, [json, tries]);
+  return { items, quote, fresh: quote?.items === json, retry: () => setTries((n) => n + 1) };
+}
+
+const STOCK_TEXT: Record<string, string> = { sin_dato: "Confirmamos disponibilidad antes de que pagues.", ultimas: "Últimas unidades.", en_stock: "Disponible.", por_encargo: "Se prepara a pedido.", agotado: "" };
+
+export function CartView() {
+  const { items, quote, fresh, retry } = useQuote();
+  if (!items.length) return (
+    <div className="max-w-xl py-4">
+      <h2 className="text-3xl">Tu carrito está vacío</h2>
+      <p className="mt-3 text-muted">Elige un marco, el color y tus cristales. Los guardamos aquí mientras decides.</p>
+      <Link href="/marcos" className="btn mt-6">Ver marcos</Link>
+    </div>
+  );
+  if (!quote) return <p role="status" className="text-muted">Calculando tu total…</p>;
+  if ("failed" in quote) return (
+    <div role="alert" className="max-w-xl"><h2 className="text-2xl">No pudimos calcular el total</h2><p className="mt-2 text-muted">Tu carrito sigue guardado.</p>
+      <button type="button" className="btn mt-4" onClick={retry}>Calcular de nuevo</button></div>
+  );
+  const { cart, open } = quote;
+  return (
+    <div className="grid gap-10 pb-16 lg:grid-cols-[1.6fr_1fr]">
+      <ul className="divide-y divide-line border-y border-line" aria-busy={!fresh}>
+        {cart.lines.map((l) => (
+          <li key={l.key} className="grid grid-cols-[96px_1fr] gap-4 py-5 sm:grid-cols-[132px_1fr]">
+            <div className="checkout-preview relative aspect-[4/3] self-start overflow-hidden">{l.image && <Image src={l.image.url} alt={l.image.alt} fill sizes="132px" className="object-contain" />}</div>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+                <h2 className="text-xl">{l.slug ? <Link href={`/marcos/${l.slug}`}>{l.name}</Link> : l.name}</h2>
+                <strong className="whitespace-nowrap">{l.lineClp === null ? "" : clp(l.lineClp)}</strong>
+              </div>
+              <p className="text-sm text-muted">{[l.color, l.lensLabel].filter(Boolean).join(" · ")}</p>
+              {l.problem ? <p role="alert" className="mt-2 border-l-2 border-olive pl-3 text-sm font-medium">{l.problem} Quítalo o cámbialo para seguir.</p>
+                : <p className="mt-1 text-xs text-muted">{STOCK_TEXT[l.availability.state]}</p>}
+              <div className="mt-3 flex items-center gap-4">
+                <label className="flex items-center gap-2 text-sm">Cantidad
+                  <select className="field !min-h-11 !w-20" value={l.item.quantity} onChange={(e) => setCartQuantity(l.key, Number(e.target.value))}>
+                    {Array.from({ length: MAX_PER_LINE }, (_, i) => <option key={i}>{i + 1}</option>)}
+                  </select>
+                </label>
+                <button type="button" className="min-h-11 px-1 text-sm underline" onClick={() => removeFromCart(l.key)}>Quitar<span className="sr-only"> {l.name}</span></button>
+              </div>
+            </div>
+          </li>
+        ))}
+      </ul>
+      <aside className="self-start border border-line bg-white/60 p-6 lg:sticky lg:top-28" aria-label="Resumen">
+        <p className="flex items-baseline justify-between text-lg"><span>Subtotal</span><strong aria-live="polite">{clp(cart.subtotalClp)}</strong></p>
+        <p className="mt-2 text-sm text-muted">El despacho se suma en el siguiente paso, antes de pagar.</p>
+        {cart.units > 10 && <p role="alert" className="mt-3 text-sm">Puedes comprar hasta 10 lentes por pedido.</p>}
+        {!open && <p role="status" className="mt-4 border-l-2 border-olive pl-3 text-sm">El pago en línea aún no está activo. Puedes pedirnos una cotización sin costo.</p>}
+        {open && cart.ready && fresh ? <Link href="/comprar" className="btn mt-5 w-full">Continuar con la compra</Link>
+          : open ? <button type="button" className="btn mt-5 w-full" disabled>Continuar con la compra</button> : <Link href="/cotizar" className="btn mt-5 w-full">Pedir cotización</Link>}
+        <Link href="/marcos" className="btn btn-ghost mt-3 w-full">Seguir mirando</Link>
+      </aside>
+    </div>
+  );
+}
