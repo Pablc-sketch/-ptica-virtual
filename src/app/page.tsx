@@ -82,20 +82,20 @@ async function Prices() {
     <section className="wrap pr" aria-labelledby="pr-title">
       <h2 id="pr-title">Esto cuesta el par completo</h2>
       <ul>{rows.map(([n, d, v, h]) => <li key={n}><Link href={h}><strong>{n}</strong><span>{d}</span><b>{clp(v)}</b></Link></li>)}</ul>
-      <p className="fine">Precios desde. El envío va aparte. Si tu graduación necesita un cristal especial, te avisamos antes de fabricar.</p>
+      <p className="fine">Precios desde. El envío va aparte. Si tu graduación necesita un cristal especial, te damos el precio antes de cobrarte.</p>
     </section>
   );
 }
 
 const STEPS = [
   ["Elige tu marco", "Si dudas, míratelo puesto en una foto."],
+  ["Manda tu receta", "Antes de pagar, para darte el precio con tu graduación."],
   ["Paga con el total a la vista", "Marco, cristales y envío, sin sorpresas al final."],
-  ["Manda tu receta", "Una foto basta. Solo la ves tú y quien la revisa."],
   ["Recíbelos en tu casa", "Montamos los cristales y te los despachamos."],
 ];
 const FAQ = [
   ["Mi receta no trae la distancia pupilar", <>Parte igual. Es la distancia entre tus pupilas y te ayudamos a medirla. <Link href="/guia#dp" className="lnk">Cómo se mide</Link></>],
-  ["¿El precio puede subir?", "Solo si tu graduación necesita un cristal especial. Te avisamos antes de fabricar y tú decides."],
+  ["¿El precio puede subir?", "Lo sabes antes de pagar. Si tu graduación necesita un cristal especial, primero te damos el precio y tú decides."],
   ["¿Hacen multifocales?", <>Sí, pero hay que medirte con el marco puesto, así que se cotizan aparte. <a href={WHATSAPP} className="lnk">Pregunta por WhatsApp</a></>],
   ["¿Puedo cambiarlos?", <>Los de sol y los sin aumento, dentro de 10 días. Los hechos con tu receta no se devuelven porque te gustó otro, pero sí si salieron mal. <Link href="/cambios-y-garantia" className="lnk">Cambios y garantía</Link></>],
 ] as const;

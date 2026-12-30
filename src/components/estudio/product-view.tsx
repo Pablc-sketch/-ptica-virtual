@@ -109,7 +109,7 @@ export function ProductView({ id, slug, name, kind, solar, colors, scenes, lense
         <ul className="pv-facts">
           <li>Confirmamos que haya stock de tu color antes de que pagues.</li>
           <li>El envío se cobra aparte y lo ves antes de pagar.</li>
-          {!solar && <li>Subes una foto de tu receta y la revisa un profesional.</li>}
+          {!solar && <li>Mandas tu receta antes de pagar y la revisa un profesional.</li>}
         </ul>
         <CompareButton id={id} />
         {children}

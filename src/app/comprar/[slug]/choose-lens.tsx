@@ -80,7 +80,7 @@ export function ChooseLens({ product: p, extras, floor, stock, initialColor, ini
             <button className="btn-buy" disabled={out}><span>{out ? "Agotado en este color" : "Agregar al carrito"}</span>{!out && <b>{clp(price)}</b>}</button>
             {/* Decreto que regula la exclusión del retracto: va junto al precio, destacado y no más chico que él. */}
             <p className="cf-law">{lens.kind === "receta" ? <><strong>Sin derecho a retracto:</strong> se fabrican con tu graduación. Si salen mal, corre la garantía legal de 6 meses.</> : <><strong>Con derecho a retracto:</strong> tienes 10 días desde que los recibes para arrepentirte, sin uso.</>}</p>
-            {lens.kind === "receta" && <p className="fine">Mandas tu receta después de pagar y la revisa un profesional antes de fabricar. Si necesitas otro cristal, te avisamos y decides tú.</p>}
+            {lens.kind === "receta" && <p className="fine">Mandas tu receta antes de pagar. Si necesitas otro cristal, te damos el precio primero y decides tú.</p>}
             {full && <p role="alert" className="cf-alert">Tu carrito ya tiene {MAX_LINES} lentes distintos. <Link href="/carrito" className="lnk">Revísalo</Link> antes de agregar otro.</p>}
           </section>)}
       </div>

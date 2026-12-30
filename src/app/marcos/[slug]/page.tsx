@@ -86,7 +86,7 @@ async function Detail({ params, searchParams }: Pick<Props, "params" | "searchPa
             <dl>{specs.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
             {p.isSample && <p className="fine">Fotos retocadas a partir del marco real.</p>}
           </details>
-          {!solar && <details><summary>Tu receta</summary><p>Puedes comprar y subirla después. Si le falta la distancia pupilar, te ayudamos a medirla. Si tu graduación necesita un cristal especial, te avisamos el precio antes de fabricar.</p><p><Link href="/guia" className="lnk">Cómo leer tu receta</Link></p></details>}
+          {!solar && <details><summary>Tu receta</summary><p>Te la pedimos antes de pagar. Si le falta la distancia pupilar, te ayudamos a medirla. Si tu graduación necesita un cristal especial, te damos el precio antes de cobrarte.</p><p><Link href="/guia" className="lnk">Cómo leer tu receta</Link></p></details>}
           <details><summary>Envío y pago</summary><p>Pagas con Mercado Pago, sin crear cuenta. Antes de pagar ves el total completo, con el envío sumado.</p><p><Link href="/cambios-y-garantia" className="lnk">Cambios, retracto y garantía</Link></p></details>
         </div>
       </ProductView>
