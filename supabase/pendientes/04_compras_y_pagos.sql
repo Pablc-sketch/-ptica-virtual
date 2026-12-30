@@ -102,6 +102,10 @@ alter table public.store_orders
   add column rx_state text not null default 'no_aplica' check (rx_state in ('no_aplica', 'lista', 'por_revisar', 'otra', 'confirmada')),
   add column rx_message text check (char_length(rx_message) <= 200), -- por qué se pide otra receta; lo lee quien compró
   add column rx_purge_at timestamptz,
+  -- Un marco sin saldo cargado ni vínculo con Lentia no se cobra hasta que alguien confirme que está.
+  add column stock_state text not null default 'ok' check (stock_state in ('ok', 'por_confirmar', 'confirmado')),
+  add column stock_confirmed_at timestamptz,
+  add column stock_confirmed_by uuid references auth.users (id) on delete set null,
   add column open_until timestamptz,            -- hasta cuándo espera la revisión o, con precio confirmado, el pago
   add column total_before_rx_clp integer,       -- total antes de confirmar el precio con la receta
   add constraint store_orders_total_exact check (subtotal_clp is null or total_clp = subtotal_clp + shipping_clp),
@@ -142,7 +146,7 @@ create policy "lineas de mis compras" on public.store_order_items for select to 
   using ((select public.can_view_orders()) or exists (select 1 from public.store_orders o where o.id = order_id and o.user_id = (select auth.uid())));
 
 -- ---------- Un solo dueño del stock por marco y color ----------
--- Vinculado a Lentia: manda Lentia y aquí no se lleva saldo. Con fila en stock_items: manda la tienda. Sin nada: se pide al vender.
+-- Vinculado a Lentia: manda Lentia y aquí no se lleva saldo. Con fila en stock_items: manda la tienda. Sin nada: se confirma a mano antes de cobrar.
 create table public.lentia_links (
   id uuid primary key default gen_random_uuid(),
   product_id uuid not null references public.products (id) on delete cascade,
@@ -494,14 +498,14 @@ declare
   c_region text := btrim(coalesce(p_contact ->> 'region', '')); c_comuna text := btrim(coalesce(p_contact ->> 'comuna', '')); c_street text := btrim(coalesce(p_contact ->> 'street', ''));
   c_number text := btrim(coalesce(p_contact ->> 'street_number', '')); c_unit text := nullif(btrim(coalesce(p_contact ->> 'unit', '')), ''); c_notes text := nullif(btrim(coalesce(p_contact ->> 'notes', '')), '');
   v_variant uuid; v_color text; v_kind text; v_lens text; v_use text; v_qty integer; v_unit integer; v_owner text; v_lentia uuid; v_item uuid;
-  v_order uuid := gen_random_uuid(); v_until timestamptz; v_n integer := 0; v_units integer := 0; v_sub integer := 0; v_first record; v_rx boolean := false; v_rx_state text; v_has_lentia boolean := false;
+  v_order uuid := gen_random_uuid(); v_until timestamptz; v_n integer := 0; v_units integer := 0; v_sub integer := 0; v_first record; v_rx boolean := false; v_rx_state text; v_no_stock boolean := false; v_has_lentia boolean := false;
 begin
   perform private.check_server(p_secret);
   if p_key is null then raise exception 'key_required' using errcode = '22023'; end if;
   perform pg_advisory_xact_lock(hashtextextended('checkout:' || p_key::text, 0));
   select * into o from public.store_orders where checkout_key = p_key;
   if found then
-    return jsonb_build_object('order_id', o.id, 'access_token', o.access_token, 'total_clp', o.total_clp, 'status', o.status, 'repeated', true, 'rx_state', o.rx_state,
+    return jsonb_build_object('order_id', o.id, 'access_token', o.access_token, 'total_clp', o.total_clp, 'status', o.status, 'repeated', true, 'rx_state', o.rx_state, 'stock_state', o.stock_state,
       'needs_lentia', exists (select 1 from public.store_order_items i where i.order_id = o.id and i.stock_owner = 'lentia'), 'reserved_until', o.reserved_until);
   end if;
   select * into cfg from public.store_settings where id = 1;
@@ -531,6 +535,8 @@ begin
     v_n := v_n + 1; v_kind := it ->> 'kind'; v_lens := it ->> 'lens_option'; v_use := it ->> 'rx_use'; v_variant := (it ->> 'variant_id')::uuid; v_color := null; v_lentia := null; v_item := null;
     if coalesce(it ->> 'quantity', '') !~ '^[1-5]$' then raise exception 'invalid_quantity' using errcode = '22023'; end if;
     v_qty := (it ->> 'quantity')::integer;
+    -- Una receta por par: dos lentes con aumento van en dos líneas, aunque sean del mismo marco.
+    if v_kind = 'receta' and v_qty <> 1 then raise exception 'invalid_quantity' using errcode = '22023'; end if;
     select * into p from public.products where id = (it ->> 'product_id')::uuid;
     if not found or p.status <> 'published' or coalesce(p.pair_base_price_clp, 0) <= 0 then raise exception 'product_not_available' using errcode = '22023'; end if;
     if v_variant is null and exists (select 1 from public.product_variants v where v.product_id = p.id and v.status = 'published') then
@@ -556,6 +562,7 @@ begin
     else
       select s.id into v_item from public.stock_items s where s.product_id = p.id and s.variant_id is not distinct from v_variant;
       v_owner := case when v_item is null then 'a_pedido' else 'tienda' end;
+      v_no_stock := v_no_stock or v_item is null;
     end if;
     insert into pg_temp.checkout_lines values (v_n, p.id, v_variant, v_kind, v_lens, v_use, p.name, v_color, v_qty, v_unit, v_owner, v_lentia, v_item);
     v_units := v_units + v_qty; v_sub := v_sub + v_qty * v_unit;
@@ -584,14 +591,14 @@ begin
   insert into public.stock_reservations (order_item_id, order_id, stock_item_id, quantity, expires_at)
   select i.id, v_order, l.stock_item_id, l.quantity, v_until from pg_temp.checkout_lines l join public.store_order_items i on i.order_id = v_order and i.position = l.position
   where l.stock_item_id is not null;
-  if v_rx then
-    v_rx_state := private.save_order_rx(v_order, p_rx);
-    -- Por revisar: no se aparta el marco, porque la revisión puede tomar días. Al pagar se vuelve a comprobar el stock.
-    if v_rx_state = 'por_revisar' then update public.stock_reservations set status = 'liberada' where order_id = v_order; end if;
-    update public.store_orders set rx_state = v_rx_state, reserved_until = case when v_rx_state = 'lista' then v_until end,
-      open_until = case when v_rx_state = 'por_revisar' then now() + make_interval(hours => cfg.rx_open_hours) end where id = v_order;
+  if v_rx then v_rx_state := private.save_order_rx(v_order, p_rx); end if;
+  -- Por revisar o por confirmar: no se cobra ni se aparta el marco, porque puede tomar días. Al pagar se vuelve a comprobar el stock.
+  if v_rx_state = 'por_revisar' or v_no_stock then
+    update public.stock_reservations set status = 'liberada' where order_id = v_order;
+    update public.store_orders set reserved_until = null, open_until = now() + make_interval(hours => cfg.rx_open_hours) where id = v_order;
   end if;
-  return jsonb_build_object('rx_state', coalesce(v_rx_state, 'no_aplica'), 'order_id', v_order, 'access_token', o.access_token, 'total_clp', o.total_clp, 'status', o.status, 'repeated', false, 'needs_lentia', v_has_lentia, 'reserved_until', v_until);
+  update public.store_orders set rx_state = coalesce(v_rx_state, 'no_aplica'), stock_state = case when v_no_stock then 'por_confirmar' else 'ok' end where id = v_order;
+  return jsonb_build_object('rx_state', coalesce(v_rx_state, 'no_aplica'), 'stock_state', case when v_no_stock then 'por_confirmar' else 'ok' end, 'order_id', v_order, 'access_token', o.access_token, 'total_clp', o.total_clp, 'status', o.status, 'repeated', false, 'needs_lentia', v_has_lentia, 'reserved_until', v_until);
 end; $$;
 revoke all on function public.create_checkout_order(text, uuid, jsonb, jsonb, uuid, integer, jsonb) from public;
 grant execute on function public.create_checkout_order(text, uuid, jsonb, jsonb, uuid, integer, jsonb) to anon, authenticated;
@@ -600,7 +607,7 @@ create or replace function public.set_checkout_preference(p_secret text, p_order
 returns void language plpgsql security definer set search_path = '' as $$
 begin
   perform private.check_server(p_secret);
-  update public.store_orders set mp_preference_id = left(p_preference, 120) where id = p_order and status in ('pending_payment', 'rejected') and rx_state in ('no_aplica', 'lista', 'confirmada');
+  update public.store_orders set mp_preference_id = left(p_preference, 120) where id = p_order and status in ('pending_payment', 'rejected') and rx_state in ('no_aplica', 'lista', 'confirmada') and stock_state <> 'por_confirmar';
 end; $$;
 revoke all on function public.set_checkout_preference(text, uuid, text) from public;
 grant execute on function public.set_checkout_preference(text, uuid, text) to anon, authenticated;
@@ -615,6 +622,7 @@ begin
   if not found then raise exception 'not_found' using errcode = 'P0002'; end if;
   if o.status not in ('pending_payment', 'rejected') or o.payment_state = 'pendiente' then raise exception 'not_payable' using errcode = '22023'; end if;
   if o.rx_state not in ('no_aplica', 'lista', 'confirmada') or private.rx_missing(o.id) then raise exception 'rx_pending' using errcode = '22023'; end if;
+  if o.stock_state = 'por_confirmar' then raise exception 'stock_pending' using errcode = '22023'; end if;
   select reservation_minutes into mins from public.store_settings where id = 1 and checkout_open;
   if mins is null then raise exception 'checkout_closed' using errcode = '22023'; end if;
   v_until := now() + make_interval(mins => mins);
@@ -709,6 +717,7 @@ begin
       cost_fee_clp = coalesce(sp.cost_fee_clp, excluded.cost_fee_clp), stock_result = excluded.stock_result;
     perform private.enqueue_lentia(new.id, 'venta');
     if new.rx_state in ('por_revisar', 'otra') or private.rx_missing(new.id) then perform private.alert(new.id, 'receta', '', 'Se pagó y falta revisar o recibir la receta. No fabriques todavía.'); end if;
+    if new.stock_state = 'por_confirmar' then perform private.alert(new.id, 'sin_stock', 'por_confirmar', 'Se pagó sin haber confirmado que el marco esté. Confírmalo o devuelve.'); end if;
   elsif new.status = 'cancelled' then
     for r in select x.*, m.stock_item_id item, -m.delta sold from public.stock_reservations x left join public.stock_movements m on m.order_item_id = x.order_item_id and m.kind = 'venta'
              where x.order_id = new.id and x.status <> 'liberada' order by x.stock_item_id, x.id loop
@@ -738,6 +747,8 @@ begin
   -- Marcar pagado a mano tampoco salta la revisión. Un pago real que ya entró siempre se reconoce, y avisa.
   if new.status = 'paid' and old.status in ('pending_payment', 'rejected') and new.mp_payment_id is null and new.rx_state in ('por_revisar', 'otra') then
     raise exception 'rx_pending' using errcode = '22023'; end if;
+  if new.status = 'paid' and old.status in ('pending_payment', 'rejected') and new.mp_payment_id is null and new.stock_state = 'por_confirmar' then
+    raise exception 'stock_pending' using errcode = '22023'; end if;
   return new;
 end; $$;
 create trigger store_orders_before_status before update of status on public.store_orders for each row execute function public.store_order_before_status();
@@ -955,7 +966,7 @@ create or replace function public.get_store_order(p_order uuid, p_token text)
 returns jsonb language sql stable security definer set search_path = '' as $$
   select jsonb_build_object('id', o.id, 'status', o.status, 'payment_state', o.payment_state, 'cancel_reason', o.cancel_reason, 'total', o.total_clp, 'subtotal', coalesce(o.subtotal_clp, o.total_clp),
     'shipping', o.shipping_clp, 'shipping_method', o.shipping_method, 'shipping_label', o.shipping_label, 'refunded', o.refunded_clp, 'created_at', o.created_at, 'paid_at', o.paid_at,
-    'shipped_at', o.shipped_at, 'delivered_at', o.delivered_at, 'carrier', o.carrier, 'tracking', o.tracking_code, 'needs_prescription', o.needs_prescription, 'has_prescription', exists (select 1 from private.order_rx x where x.order_id = o.id) and not private.rx_missing(o.id), 'rx_state', o.rx_state, 'rx_message', o.rx_message, 'total_before_rx', o.total_before_rx_clp, 'open_until', o.open_until,
+    'shipped_at', o.shipped_at, 'delivered_at', o.delivered_at, 'carrier', o.carrier, 'tracking', o.tracking_code, 'needs_prescription', o.needs_prescription, 'has_prescription', exists (select 1 from private.order_rx x where x.order_id = o.id) and not private.rx_missing(o.id), 'rx_state', o.rx_state, 'stock_state', o.stock_state, 'rx_message', o.rx_message, 'total_before_rx', o.total_before_rx_clp, 'open_until', o.open_until,
     'reserved_until', o.reserved_until, 'claimed', o.user_id is not null,
     'items', (select coalesce(jsonb_agg(jsonb_build_object('name', i.product_name, 'color', i.color_name, 'kind', i.kind, 'lens', i.lens_option, 'use', i.rx_use, 'quantity', i.quantity, 'unit_price', i.unit_price_clp, 'line_total', i.line_total_clp) order by i.position), '[]'::jsonb)
       from public.store_order_items i where i.order_id = o.id))
@@ -1003,6 +1014,33 @@ begin
 end; $$;
 revoke all on function public.buyer_cancel_order(uuid, text) from public;
 grant execute on function public.buyer_cancel_order(uuid, text) to anon, authenticated;
+
+-- ---------- Confirmar que el marco está (administración o ventas, que ya mueven stock) ----------
+create or replace function public.admin_confirm_order_stock(p_order uuid)
+returns void language plpgsql security definer set search_path = '' as $$
+declare o public.store_orders; i public.store_order_items; v_link uuid; v_item uuid;
+begin
+  if not public.is_staff() then raise exception 'not_admin' using errcode = '42501'; end if;
+  select * into o from public.store_orders where id = p_order for update;
+  if not found then raise exception 'not_found' using errcode = 'P0002'; end if;
+  if o.stock_state <> 'por_confirmar' or o.status not in ('pending_payment', 'rejected', 'paid') then raise exception 'status_conflict' using errcode = '40001'; end if;
+  -- Si entretanto se vinculó a Lentia o se cargó su saldo, pasa a descontarse de ahí y al pagar se comprueba como cualquier otro.
+  if o.status <> 'paid' then
+    for i in select * from public.store_order_items where order_id = p_order and stock_owner = 'a_pedido' order by position loop
+      select l.lentia_product_id into v_link from public.lentia_links l where l.product_id = i.product_id and l.variant_id is not distinct from i.variant_id;
+      select s.id into v_item from public.stock_items s where s.product_id = i.product_id and s.variant_id is not distinct from i.variant_id;
+      if v_link is not null then update public.store_order_items set stock_owner = 'lentia', lentia_product_id = v_link where id = i.id;
+      elsif v_item is not null then
+        update public.store_order_items set stock_owner = 'tienda' where id = i.id;
+        insert into public.stock_reservations (order_item_id, order_id, stock_item_id, quantity, status, expires_at) values (i.id, p_order, v_item, i.quantity, 'liberada', now());
+      end if;
+    end loop;
+  end if;
+  update public.store_orders set stock_state = 'confirmado', stock_confirmed_at = now(), stock_confirmed_by = auth.uid(),
+    open_until = case when paid_at is null then now() + make_interval(hours => (select rx_open_hours from public.store_settings where id = 1)) end where id = p_order;
+end; $$;
+revoke all on function public.admin_confirm_order_stock(uuid) from public, anon;
+grant execute on function public.admin_confirm_order_stock(uuid) to authenticated;
 
 -- ---------- Revisar la receta de un pedido (solo administración) ----------
 create or replace function public.admin_order_rx(p_order uuid)
@@ -1082,9 +1120,10 @@ create or replace view public.store_reconciliation with (security_invoker = true
   select o.id as order_id, o.created_at, o.paid_at, o.status, o.payment_state, o.subtotal_clp, o.shipping_clp, o.total_clp,
     o.total_clp - round(o.total_clp / 1.19)::integer as iva_included_clp, coalesce(q.charged, 0) as charged_clp, coalesce(q.refunded, 0) as refunded_clp, q.fee as fee_clp, q.net as net_clp,
     b.status as lentia_status, (b.result ->> 'folio') as lentia_folio,
-    (o.status in ('paid', 'ordered', 'shipped', 'delivered') and coalesce(q.charged, 0) = o.total_clp and coalesce(q.refunded, 0) = o.refunded_clp and b.status = 'hecho') as balanced
+    -- Lo que quedó en caja es lo que el pedido dice: sirve también tras devolver un cobro repetido o un pedido completo.
+    (coalesce(q.charged, 0) - coalesce(q.refunded, 0) = o.total_clp - o.refunded_clp and (o.status <> 'cancelled' or o.refunded_clp = o.total_clp) and o.payment_state <> 'contracargo' and b.status is not distinct from 'hecho') as balanced
   from public.store_orders o
-  left join lateral (select sum(amount_clp)::integer charged, sum(refunded_clp)::integer refunded, sum(fee_clp)::integer fee, sum(net_clp)::integer net from public.store_payments p
+  left join lateral (select sum(amount_clp)::integer charged, sum(case when p.status = 'refunded' then p.amount_clp else p.refunded_clp end)::integer refunded, sum(fee_clp)::integer fee, sum(net_clp)::integer net from public.store_payments p
     where p.order_id = o.id and p.problem is null and p.approved_at is not null) q on true
   left join public.lentia_outbox b on b.order_id = o.id and b.kind = 'venta'
   where o.paid_at is not null and (select public.is_admin()); -- ventas ve pedidos, no el cuadre

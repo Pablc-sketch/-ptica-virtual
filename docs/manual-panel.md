@@ -5,8 +5,9 @@ Guía corta para el día a día. Se entra en `/admin` con una cuenta que tenga p
 ## Gestionar un pedido
 1. Abre **Hoy**. Arriba está lo pendiente, con el pago más antiguo primero.
 2. Entra al pedido. Si lleva receta, ábrela ahí mismo y revísala antes de fabricar. Los que dicen **Receta por revisar** no se han cobrado: confirma el precio o pide otra receta, y avísale por WhatsApp.
-3. En **Qué sigue** marca **pedido a importadora** o **Despachar**. Al despachar, elige el transporte y escribe el seguimiento.
-4. Cuando llegue, **Confirmar entrega**.
+3. Los que dicen **Marco por confirmar** tampoco se han cobrado: no tienen stock cargado. Busca el marco y aprieta **Sí, está**, o cancela el pedido. Avisa por WhatsApp en los dos casos. Lo puede hacer Ventas; cancelar, solo un administrador.
+4. En **Qué sigue** marca **pedido a importadora** o **Despachar**. Al despachar, elige el transporte y escribe el seguimiento.
+5. Cuando llegue, **Confirmar entrega**.
 
 Si te equivocas, abre **Otros cambios** y vuelve un paso atrás con un motivo. Todo queda en el historial.
 

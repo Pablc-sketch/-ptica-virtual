@@ -6,7 +6,7 @@ import { cleanText, formatName, normalizeMobile } from "@/lib/contact-format";
 import { getCheckout } from "@/lib/checkout";
 import { resolveDemo } from "@/lib/checkout/demo";
 import { isDemo } from "@/lib/checkout/mode";
-import { isUuid, parseCart } from "@/lib/checkout/pricing";
+import { isUuid, onePerRx, parseCart } from "@/lib/checkout/pricing";
 import { rxLines } from "@/lib/checkout/rx";
 import { readRx } from "@/lib/checkout/rx-form";
 import type { CheckoutResult, Contact } from "@/lib/checkout/types";
@@ -18,7 +18,7 @@ const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 /** Inicia la compra. La base crea el pedido, calcula el total, aparta el stock y solo entonces se abre el cobro por ese total. */
 export async function startCheckout(form: FormData, rawItems: unknown, key: string, expectedTotalClp: number): Promise<StartResult> {
   const str = (k: string) => (typeof form.get(k) === "string" ? cleanText(String(form.get(k))) : "");
-  const checkout = getCheckout(), items = parseCart(rawItems);
+  const checkout = getCheckout(), items = onePerRx(parseCart(rawItems));
   if (!isUuid(key) || !items.length || !Number.isSafeInteger(expectedTotalClp)) return { ok: false, error: { code: "items" } };
   const read = await readRx(form, rxLines(items));
   if (!read.ok) return { ok: false, rx: { key: read.key, why: read.why } };

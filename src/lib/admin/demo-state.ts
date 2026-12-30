@@ -21,6 +21,7 @@ export type DemoAction =
   | { a: "alert"; id: number; t: number }
   | { a: "retry"; id: number }
   | { a: "rx"; id: string; p?: number; m?: string; t: number }
+  | { a: "marco"; id: string }
   | { a: "send"; id: string; t: number }
   | { a: "review"; id: string; ok: boolean };
 
@@ -55,6 +56,9 @@ export function buildState(actions: DemoAction[], now: Date): DemoState {
   const base = new Date(Math.floor(now.getTime() / 3_600_000) * 3_600_000);
   const orders = seed.orders(base);
   const s: DemoState = { orders, events: new Map(), products: seed.products(), stock: seed.stock(), movements: seed.movements(base, orders), settings: { ...seed.SETTINGS }, jobs: seed.jobs(base), refunds: [], rx: seed.recetas(orders), closed: new Map(), retried: new Set() };
+  // Un pedido sin pagar con un marco sin stock cargado queda por confirmar, para probar ese paso.
+  const loose = s.orders.find((o) => (o.status === "pending_payment" || o.status === "rejected") && o.rxState !== "por_revisar" && !s.stock.some((i) => i.productId === o.productId && i.variantId === o.variantId));
+  if (loose) { loose.status = "pending_payment"; loose.stockState = "por_confirmar"; }
   for (const o of s.orders) s.events.set(o.id, seedEvents(o));
   for (const x of actions) {
     try { apply(s, x, now); } catch { /* una acción vieja que ya no calza se ignora */ }
@@ -81,6 +85,7 @@ export function apply(s: DemoState, x: DemoAction, now: Date): void {
     if (!o) throw new Error("not_found");
     if (!canMove(o.status, x.to)) throw new Error("invalid_transition");
     if (x.to === "paid" && !o.paidAt && (o.rxState === "por_revisar" || o.rxState === "otra")) throw new Error("rx_pending");
+    if (x.to === "paid" && !o.paidAt && o.stockState === "por_confirmar") throw new Error("stock_pending");
     if (needsNote(o.status, x.to) && !x.note) throw new Error("note_required");
     if (x.to === "shipped" && !(x.carrier ?? o.carrier)) throw new Error("carrier_required");
     const at = new Date(x.t).toISOString(), from = o.status;
@@ -127,6 +132,11 @@ export function apply(s: DemoState, x: DemoAction, now: Date): void {
     if (x.p) { rx.totalBeforeClp = o.totalClp; rx.items[0].unitClp = x.p; o.totalClp += (x.p - o.unitClp) * o.quantity; o.unitClp = x.p; }
     else { rx.message = x.m ?? ""; rx.items = rx.items.map((i) => ({ ...i, source: null, reason: null })); }
     o.rxState = rx.state = x.p ? "confirmada" : "otra"; rx.log.unshift({ action: x.p ? "confirmada" : "pedida_otra", at, who: "Administrador de ejemplo" });
+  } else if (x.a === "marco") {
+    const o = s.orders.find((i) => i.id === x.id);
+    if (!o) throw new Error("not_found");
+    if (o.stockState !== "por_confirmar" || o.status === "cancelled") throw new Error("status_conflict");
+    o.stockState = "confirmado";
   } else if (x.a === "refund") {
     const o = s.orders.find((i) => i.id === x.o);
     if (!o?.paymentId || !o.paidAt) throw new Error("not_found");

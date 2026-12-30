@@ -4,7 +4,7 @@ import { getStaff } from "@/lib/admin";
 import { netSale, totals } from "@/lib/admin/analytics";
 import { ageDays, dayKey, rangeFor } from "@/lib/admin/dates";
 import { isSale } from "@/lib/admin/order-status";
-import { waitsRx } from "@/lib/admin/order-rx";
+import { waitsRx, waitsStock } from "@/lib/admin/order-rx";
 import { stockRows } from "@/lib/admin/stock";
 import { clp } from "@/lib/format";
 import { Empty, Loading, PageHead, Panel } from "@/components/admin/ui";
@@ -21,12 +21,13 @@ async function Today() {
   const paid = by("paid"), ordered = by("ordered"), shipped = by("shipped");
   const missing = orders.filter((o) => o.stockResult === "faltante" && (o.status === "paid" || o.status === "ordered")).length;
   const low = stockRows(products, stock).filter((r) => r.level === "quiebre" || r.level === "bajo"), out = low.filter((r) => r.level === "quiebre").length;
-  const recipes = orders.filter(waitsRx).length;
+  const recipes = orders.filter(waitsRx).length, loose = orders.filter(waitsStock).length;
   const review = jobs.filter((j) => j.status === "revision").length;
   const oldest = paid.length ? Math.max(...paid.map((o) => ageDays(o.paidAt ?? o.createdAt, now))) : 0;
   const todo: [number, string, string, string, string][] = ([
     [alerts, s(alerts, "aviso de pago o de Lentia", "avisos de pagos o de Lentia"), "Dinero, stock o pedidos que no calzan", "/admin/cuadre", "Revisar"],
     [recipes, s(recipes, "pedido espera que revises su receta", "pedidos esperan que revises su receta"), "No pueden pagar hasta que confirmes el precio", "/admin/pedidos?estado=receta", "Revisar"],
+    [loose, s(loose, "pedido espera que confirmes el marco", "pedidos esperan que confirmes el marco"), "No pueden pagar hasta saber que está", "/admin/pedidos?estado=marco", "Confirmar"],
     [paid.length, s(paid.length, "pedido pagado sin gestionar", "pedidos pagados sin gestionar"), oldest > 0 ? `El más antiguo se pagó hace ${oldest} ${s(oldest, "día", "días")}` : "Se pagaron hoy", "/admin/pedidos?estado=paid", "Gestionar"],
     [ordered.length, s(ordered.length, "pedido espera el marco", "pedidos esperan el marco"), "Despáchalos cuando llegue de la importadora", "/admin/pedidos?estado=ordered", "Ver pedidos"],
     [shipped.length, s(shipped.length, "despacho por confirmar", "despachos por confirmar"), "Revisa el seguimiento y confirma la entrega", "/admin/pedidos?estado=shipped", "Ver despachos"],

@@ -5,11 +5,11 @@ import { reserveInLentia } from "@/lib/lentia-store";
 import { getAvailability } from "./availability";
 import { DEFAULT_EXTRAS, toDbItems } from "./pricing";
 import { DEFAULT_RX_LIMITS } from "./rx";
-import type { CheckoutBackend, CheckoutError, CheckoutInfo, CheckoutInput, CheckoutResult, OrderView, RxLimits, RxState, ShippingRate } from "./types";
+import type { CheckoutBackend, CheckoutError, CheckoutInfo, CheckoutInput, CheckoutResult, OrderStock, OrderView, RxLimits, RxState, ShippingRate } from "./types";
 
 const CLOSED: CheckoutInfo = { open: false, pricesConfirmed: false, reservationMinutes: 30, extras: DEFAULT_EXTRAS, rxLimits: DEFAULT_RX_LIMITS };
 const secret = () => process.env.PAYMENTS_SECRET ?? "";
-type Opened = { order_id: string; access_token: string; total_clp: number; status: string; needs_lentia: boolean; reserved_until: string; rx_state?: RxState };
+type Opened = { order_id: string; access_token: string; total_clp: number; status: string; needs_lentia: boolean; reserved_until: string; rx_state?: RxState; stock_state?: OrderStock };
 
 export function checkoutError(message: string): CheckoutError {
   const total = /total_changed:(\d+)/.exec(message), out = /out_of_stock:(\d+)/.exec(message);
@@ -23,6 +23,7 @@ export function checkoutError(message: string): CheckoutError {
   if (has("rx_file")) return { code: "rx_file" };
   if (has("rx_storage")) return { code: "rx_storage" };
   if (has("rx_pending")) return { code: "rx_pending" };
+  if (has("stock_pending")) return { code: "stock_pending" };
   if (has("rx_required", "rx_consent", "invalid_rx")) return { code: "rx" };
   if (has("invalid_items", "invalid_quantity", "product_not_available", "variant_", "lens_", "too_many_units")) return { code: "items" };
   return { code: "unavailable" };
@@ -82,8 +83,8 @@ export const storeBackend: CheckoutBackend = {
     }
     const o = data as Opened;
     // El mismo formulario enviado de nuevo cuando ya se resolvió: se muestra el pedido, no se cobra otra vez.
-    // Con la receta por revisar tampoco se abre un cobro.
-    if (o.status !== "pending_payment" || o.rx_state === "por_revisar" || o.rx_state === "otra") return { ok: true, orderId: o.order_id, token: o.access_token, payUrl: `/pedido/${o.order_id}?t=${o.access_token}` };
+    // Con la receta por revisar o el marco por confirmar tampoco se abre un cobro.
+    if (o.status !== "pending_payment" || o.rx_state === "por_revisar" || o.rx_state === "otra" || o.stock_state === "por_confirmar") return { ok: true, orderId: o.order_id, token: o.access_token, payUrl: `/pedido/${o.order_id}?t=${o.access_token}` };
     return openPayment(o, "Compra en Óptica Global", i.contact.email, true);
   },
   async retry(id, token) {

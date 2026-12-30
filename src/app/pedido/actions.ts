@@ -3,7 +3,7 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { getCheckout } from "@/lib/checkout";
-import { reviewDemo } from "@/lib/checkout/demo";
+import { confirmDemoStock, reviewDemo } from "@/lib/checkout/demo";
 import { isDemo } from "@/lib/checkout/mode";
 import { isUuid } from "@/lib/checkout/pricing";
 import { readRx } from "@/lib/checkout/rx-form";
@@ -17,7 +17,7 @@ export async function payAgain(id: string, token: string) {
   if (!isUuid(id) || !TOKEN.test(token)) redirect("/pedido");
   const r = await getCheckout().retry(id, token);
   if (r.ok) redirect(r.payUrl);
-  redirect(url(id, token, { out_of_stock: "agotado", stock_unknown: "stock", payment: "pago", closed: "cerrado", rx_pending: "revision" }[r.error.code as string] ?? "error"));
+  redirect(url(id, token, { out_of_stock: "agotado", stock_unknown: "stock", payment: "pago", closed: "cerrado", rx_pending: "revision", stock_pending: "marco" }[r.error.code as string] ?? "error"));
 }
 export async function claimOrder(id: string, token: string) {
   if (!isUuid(id) || !TOKEN.test(token)) redirect("/pedido");
@@ -43,5 +43,10 @@ export async function cancelOrder(id: string, token: string) {
 export async function simulateReview(id: string, token: string, extraClp: number | null) {
   if (!isDemo() || !isUuid(id) || !TOKEN.test(token) || !(extraClp === null || extraClp === 0 || extraClp === 7000)) return;
   await reviewDemo(id, token, extraClp);
+  redirect(url(id, token));
+}
+export async function simulateStock(id: string, token: string) {
+  if (!isDemo() || !isUuid(id) || !TOKEN.test(token)) return;
+  await confirmDemoStock(id, token);
   redirect(url(id, token));
 }

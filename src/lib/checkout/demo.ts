@@ -55,14 +55,18 @@ export function demoRxState(items: RxLens[], rx: RxInput[]): RxState | null {
   }
   return out;
 }
-export const demoWaits = (o: Pick<OrderView, "rx_state">) => o.rx_state === "por_revisar" || o.rx_state === "otra";
+export const demoWaits = (o: Pick<OrderView, "rx_state" | "stock_state">) => o.rx_state === "por_revisar" || o.rx_state === "otra" || o.stock_state === "por_confirmar";
+/** Lo que haría la óptica al encontrar el marco. */
+export async function confirmDemoStock(id: string, token: string) {
+  const o = await read(id, token);
+  if (o?.stock_state === "por_confirmar" && o.status !== "cancelled") await save({ ...o, stock_state: "confirmado" });
+}
 /** Lo que haría administración al mirar la receta: confirmar el precio, con o sin diferencia, o pedir otra. */
 export async function reviewDemo(id: string, token: string, extraClp: number | null) {
   const o = await read(id, token);
   if (!o || o.rx_state !== "por_revisar" || o.status === "cancelled") return;
   if (extraClp === null) return save({ ...o, rx_state: "otra", rx_message: "La foto salió borrosa. ¿Nos mandas otra?" });
-  const at = o.items.findIndex((i) => i.kind === "receta");
-  const items = o.items.map((i, n) => (n === at ? { ...i, unit_price: i.unit_price + extraClp, line_total: (i.unit_price + extraClp) * i.quantity } : i)), subtotal = items.reduce((n, i) => n + i.line_total, 0);
+  const items = o.items.map((i) => (i.kind === "receta" ? { ...i, unit_price: i.unit_price + extraClp, line_total: (i.unit_price + extraClp) * i.quantity } : i)), subtotal = items.reduce((n, i) => n + i.line_total, 0);
   await save({ ...o, items, subtotal, total: subtotal + o.shipping, total_before_rx: o.total, rx_state: "confirmada", rx_message: null });
 }
 
@@ -86,7 +90,7 @@ export const demoBackend: CheckoutBackend = {
     const o: DemoOrder = {
       id: crypto.randomUUID(), token: crypto.randomUUID().replaceAll("-", ""), key: i.key, status: "pending_payment", payment_state: "sin_pago", cancel_reason: null, total, subtotal: cart.subtotalClp,
       shipping: rate.priceClp, shipping_method: rate.method, shipping_label: rate.label, refunded: 0, created_at: new Date().toISOString(), paid_at: null, shipped_at: null, delivered_at: null, carrier: null, tracking: null,
-      needs_prescription: i.items.some((x) => x.lens.kind === "receta"), has_prescription: state !== "no_aplica", rx_state: state, rx_message: null, total_before_rx: null, open_until: null, reserved_until: new Date(Date.now() + 30 * 60_000).toISOString(), claimed: false,
+      needs_prescription: i.items.some((x) => x.lens.kind === "receta"), has_prescription: state !== "no_aplica", rx_state: state, stock_state: cart.lines.some((l) => l.availability.state === "sin_dato") ? "por_confirmar" : "ok", rx_message: null, total_before_rx: null, open_until: null, reserved_until: new Date(Date.now() + 30 * 60_000).toISOString(), claimed: false,
       items: cart.lines.map((l) => ({ name: l.name, color: l.color, kind: l.item.lens.kind, lens: l.item.lens.kind === "sol" ? null : l.item.lens.treatment, use: l.item.lens.kind === "receta" ? l.item.lens.use : null, quantity: l.item.quantity, unit_price: l.unitClp!, line_total: l.lineClp! })),
     };
     await save(o);
@@ -95,7 +99,7 @@ export const demoBackend: CheckoutBackend = {
   async retry(id, token) {
     const o = await read(id, token);
     if (!o || o.paid_at || o.payment_state === "pendiente") return { ok: false, error: { code: "unavailable" } };
-    if (demoWaits(o)) return { ok: false, error: { code: "rx_pending" } };
+    if (demoWaits(o)) return { ok: false, error: { code: o.rx_state === "por_revisar" || o.rx_state === "otra" ? "rx_pending" : "stock_pending" } };
     return { ok: true, orderId: o.id, token: o.token, payUrl: await payUrl(o) };
   },
   order: demoOrder,

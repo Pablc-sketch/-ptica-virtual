@@ -15,6 +15,8 @@ import type { Alert, AlertKind, Cash, CashRow, LentiaJob, LentiaStatus } from ".
 import { REFUND_ERROR, type Refund } from "./refunds";
 import type { AdminData, LensOption, ModelJob, ModelLicense, ModelOrigin, MovementKind, Order, OrderCosts, OrderEvent, Product, Result, Settings, StockResult } from "./types";
 import type { OrderStatus } from "./order-status";
+import { lensLabel } from "@/lib/checkout/pricing";
+import type { LensChoice, LensTreatment, OrderStock } from "@/lib/checkout/types";
 import type { OrderRx, OrderRxItem, RxState } from "./order-rx";
 
 const WORK = "modelos-trabajo", PAGE = 1000;
@@ -30,16 +32,16 @@ const done = (error: { message: string; code?: string } | null, ok: string): Res
 type PrivateRow = { note: string | null; cost_frame_clp: number | null; cost_lens_clp: number | null; cost_packaging_clp: number | null; cost_shipping_clp: number | null; cost_fee_clp: number | null; stock_result: StockResult | null };
 type OrderRow = {
   id: string; created_at: string; paid_at: string | null; status: OrderStatus; product_id: string; variant_id: string | null; product_name: string; color_name: string | null;
-  lens_option: LensOption | null; needs_prescription: boolean; rx_state?: RxState; quantity: number; unit_price_clp: number; total_clp: number; refunded_clp?: number | null; buyer_name: string; buyer_email: string; buyer_phone: string;
+  lens_option: LensOption | null; needs_prescription: boolean; rx_state?: RxState; stock_state?: OrderStock; quantity: number; unit_price_clp: number; total_clp: number; refunded_clp?: number | null; buyer_name: string; buyer_email: string; buyer_phone: string;
   ship_to: Order["shipTo"] | null; mp_payment_id: string | null; carrier: string | null; tracking_code: string | null; shipped_at: string | null; delivered_at: string | null;
   store_order_private: PrivateRow | PrivateRow[] | null;
 };
-const ORDER_SELECT = "id, created_at, paid_at, status, product_id, variant_id, product_name, color_name, lens_option, needs_prescription, rx_state, quantity, unit_price_clp, total_clp, refunded_clp, buyer_name, buyer_email, buyer_phone, ship_to, mp_payment_id, carrier, tracking_code, shipped_at, delivered_at, store_order_private(note, cost_frame_clp, cost_lens_clp, cost_packaging_clp, cost_shipping_clp, cost_fee_clp, stock_result)";
+const ORDER_SELECT = "id, created_at, paid_at, status, product_id, variant_id, product_name, color_name, lens_option, needs_prescription, rx_state, stock_state, quantity, unit_price_clp, total_clp, refunded_clp, buyer_name, buyer_email, buyer_phone, ship_to, mp_payment_id, carrier, tracking_code, shipped_at, delivered_at, store_order_private(note, cost_frame_clp, cost_lens_clp, cost_packaging_clp, cost_shipping_clp, cost_fee_clp, stock_result)";
 function toOrder(r: OrderRow): Order {
   const p = one(r.store_order_private);
   return {
     id: r.id, createdAt: r.created_at, paidAt: r.paid_at, status: r.status, productId: r.product_id, variantId: r.variant_id, productName: r.product_name, colorName: r.color_name,
-    lens: r.lens_option, needsRx: r.needs_prescription, rxState: r.rx_state, quantity: r.quantity, unitClp: r.unit_price_clp, totalClp: r.total_clp, refundedClp: r.refunded_clp ?? 0, buyerName: r.buyer_name, buyerEmail: r.buyer_email,
+    lens: r.lens_option, needsRx: r.needs_prescription, rxState: r.rx_state, stockState: r.stock_state, quantity: r.quantity, unitClp: r.unit_price_clp, totalClp: r.total_clp, refundedClp: r.refunded_clp ?? 0, buyerName: r.buyer_name, buyerEmail: r.buyer_email,
     buyerPhone: r.buyer_phone, shipTo: r.ship_to ?? {}, paymentId: r.mp_payment_id, carrier: r.carrier, tracking: r.tracking_code, shippedAt: r.shipped_at, deliveredAt: r.delivered_at,
     costs: { frame: p?.cost_frame_clp ?? null, lens: p?.cost_lens_clp ?? null, packaging: p?.cost_packaging_clp ?? null, shipping: p?.cost_shipping_clp ?? null, fee: p?.cost_fee_clp ?? null },
     stockResult: p?.stock_result ?? null, note: p?.note ?? null,
@@ -103,6 +105,7 @@ export async function supabaseData(): Promise<AdminData> {
     },
     async confirmRx(i) { const { error } = await db.rpc("admin_confirm_order_rx", { p_order: i.orderId, p_expected_total: i.expectedTotalClp, p_prices: i.prices }); return done(error, "Precio confirmado. Ya se puede pagar"); },
     async askRx(id, message) { const { error } = await db.rpc("admin_ask_order_rx", { p_order: id, p_message: message }); return done(error, "Se pidió otra receta"); },
+    async confirmStock(id) { const { error } = await db.rpc("admin_confirm_order_stock", { p_order: id }); return done(error, "Marco confirmado"); },
     async refund(i) {
       if (role !== "admin") return { error: REFUND_ERROR.not_admin };
       const r = await refundOrder(i);
@@ -181,16 +184,19 @@ export async function supabaseData(): Promise<AdminData> {
     async order(id) {
       const row = must(await db.from("store_orders").select(ORDER_SELECT).eq("id", id).maybeSingle().overrideTypes<OrderRow, { merge: false }>()) as OrderRow | null;
       if (!row) return null;
-      const [ev, vp, pp] = await Promise.all([
+      const [ev, vp, pp, li] = await Promise.all([
         db.from("store_order_events").select("id, from_status, to_status, note, actor_id, created_at").eq("order_id", id).order("created_at"),
         row.variant_id ? db.from("product_variant_procurement").select("supplier_code, color_code, confirmed").eq("variant_id", row.variant_id).maybeSingle() : Promise.resolve({ data: null, error: null }),
         db.from("product_procurement").select("supplier_code, color_code, confirmed").eq("product_id", row.product_id).maybeSingle(),
+        db.from("store_order_items").select("product_name, color_name, kind, lens_option, rx_use, quantity, line_total_clp, stock_owner").eq("order_id", id).order("position"),
       ]);
+      type Line = { product_name: string; color_name: string | null; kind: LensChoice["kind"]; lens_option: LensTreatment | null; rx_use: "lejos" | "cerca" | null; quantity: number; line_total_clp: number; stock_owner: string };
       const s = vp.data ?? pp.data;
       return {
         order: toOrder(row),
         events: must(ev).map((e): OrderEvent => ({ id: e.id, from: e.from_status, to: e.to_status, note: e.note, byPayment: e.actor_id === null, createdAt: e.created_at })),
         supplier: s ? { supplierCode: s.supplier_code, colorCode: s.color_code, confirmed: s.confirmed } : null,
+        lines: ((li.data ?? []) as Line[]).map((l) => ({ name: l.product_name, color: l.color_name, lens: lensLabel(l.kind, l.lens_option, l.rx_use), quantity: l.quantity, totalClp: l.line_total_clp, unknownStock: l.stock_owner === "a_pedido" })),
       };
     },
     async products() {

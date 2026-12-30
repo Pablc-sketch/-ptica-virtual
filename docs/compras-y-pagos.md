@@ -6,10 +6,11 @@ La tienda y Lentia son dos bases separadas. Lentia manda en inventario, órdenes
 1. El carrito guarda elecciones en el navegador, nunca precios ni datos de la receta.
 2. Cada par con aumento lleva su receta antes de pagar: escrita, en foto o la de la cuenta. Ver [Receta antes de pagar](#receta-antes-de-pagar).
 3. `create_checkout_order()` crea el pedido, calcula el total y aparta el stock en una sola transacción. Si el total que vio la persona cambió, lo rechaza y muestra el nuevo.
-4. Si el marco está vinculado a Lentia, se aparta también allá. Sin respuesta de Lentia no se abre el cobro.
-5. Mercado Pago recibe solo el total de la base, con vencimiento igual al de la reserva.
-6. El aviso firmado de Mercado Pago solo trae un número: el servidor consulta el pago y compara monto, moneda y estado. Volver del navegador hace la misma consulta y no marca nada por sí solo.
-7. El pago aprobado deja una venta en `lentia_outbox`. La venta en Lentia usa el mismo identificador del pedido, así que repetirla no la duplica.
+4. Si nadie sabe si el marco está, el pedido se guarda sin cobrar. Ver [Marco sin stock conocido](#marco-sin-stock-conocido).
+5. Si el marco está vinculado a Lentia, se aparta también allá. Sin respuesta de Lentia no se abre el cobro.
+6. Mercado Pago recibe solo el total de la base, con vencimiento igual al de la reserva.
+7. El aviso firmado de Mercado Pago solo trae un número: el servidor consulta el pago y compara monto, moneda y estado. Volver del navegador hace la misma consulta y no marca nada por sí solo.
+8. El pago aprobado deja una venta en `lentia_outbox`. La venta en Lentia usa el mismo identificador del pedido, así que repetirla no la duplica.
 
 | Caso | Qué pasa |
 |---|---|
@@ -18,14 +19,32 @@ La tienda y Lentia son dos bases separadas. Lentia manda en inventario, órdenes
 | En revisión | Se aparta hasta que se resuelva, con tope de 5 días |
 | Vence sin pago | Se cancela y vuelve el stock; si el pago llega tarde, el pedido revive y avisa si ya no hay marco |
 | Monto, moneda o modo distinto | No se marca pagado y queda un aviso en `store_alerts` |
-| Segundo cobro | Queda un aviso para devolverlo |
+| Segundo cobro | Queda un aviso para devolverlo; el pedido no cuadra hasta que se devuelve |
 | Devolución | La pide administración; nunca supera lo pagado y la misma solicitud no devuelve dos veces |
 | Lentia caída | El pago queda guardado y la cola reintenta; tras 15 intentos avisa |
 
 `store_reconciliation` (solo administración) muestra por pedido lo cobrado, IVA incluido, comisión, neto, devuelto y si cuadra con Lentia.
 
+## Marco sin stock conocido
+Un marco y color sin vínculo con Lentia y sin saldo en la tienda no tiene dueño del stock. Mientras siga así, su compra no se cobra: vale para cualquier pedido que lo incluya, aunque los demás marcos estén.
+
+| `stock_state` | Qué significa | ¿Se puede pagar? |
+|---|---|---|
+| `ok` | Todos los marcos tienen saldo en Lentia o en la tienda | Sí, con la reserva normal |
+| `por_confirmar` | Al menos uno no tiene dato | No. Tampoco marcándolo pagado a mano |
+| `confirmado` | Administración o ventas lo buscó y está (`admin_confirm_order_stock()`) | Sí, durante 7 días |
+
+- Mientras se espera no se aparta nada. Al pagar se comprueba otra vez el stock de los marcos que sí lo llevan.
+- Confirmar no reserva la unidad: si dos personas piden el mismo marco sin saldo, hay que mirar que haya para las dos. Cargar el saldo o vincularlo lo resuelve solo.
+- Si se cargó el saldo o se vinculó durante la espera, al confirmar pasa a descontarse de ahí.
+- Con receta por revisar, las dos confirmaciones son independientes y hacen falta ambas.
+
+**Hoy casi ningún marco está vinculado**, así que casi toda compra pasaría por esta confirmación. Se acaba al contar y vincular.
+
 ## Receta antes de pagar
 Los lentes de sol y los de pantalla sin aumento no la piden. Decide la base (`private.rx_reason()`); la pantalla solo adelanta el aviso con la misma regla (`src/lib/checkout/rx.ts`), y una prueba compara las dos con 600 casos.
+
+Cada par lleva la suya. Dos lentes iguales son dos líneas en la base, y en el segundo par hay que elegir "La misma receta" u "Otra receta": nada viene marcado.
 
 | Receta | Estado del pedido (`rx_state`) | Qué pasa |
 |---|---|---|
@@ -60,7 +79,7 @@ El borrado lo hace la tarea programada: sin ella no se borra nada solo.
 - Las fotos de pedidos sin pagar tienen un tope conjunto de 100 MB para que nadie llene la base; al llegar, la tienda pide escribir la graduación.
 
 ## Vincular marcos
-`admin_link_lentia(producto, variante, producto_lentia, etiqueta)` une un marco y color de la tienda con uno de Lentia. Cada marco tiene un solo dueño del stock: vinculado, manda Lentia; con saldo en la tienda, manda la tienda; sin ninguno, se vende a pedido. Antes de vincular hace falta un conteo físico y que el marco exista en Lentia.
+`admin_link_lentia(producto, variante, producto_lentia, etiqueta)` une un marco y color de la tienda con uno de Lentia. Cada marco tiene un solo dueño del stock: vinculado, manda Lentia; con saldo en la tienda, manda la tienda; sin ninguno, se confirma a mano antes de cobrar. Antes de vincular hace falta un conteo físico y que el marco exista en Lentia.
 
 ## Variables del servidor
 Se cargan en Vercel, nunca en el repositorio ni por chat. Ninguna empieza con `NEXT_PUBLIC_`.

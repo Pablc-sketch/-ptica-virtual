@@ -28,8 +28,12 @@ create or replace function public.t_line(p text, q integer default 1) returns js
 -- Una receta inventada que cabe en el precio, para cada línea con aumento.
 create or replace function public.t_rx(extra jsonb default '{}', pos integer default 1) returns jsonb language sql as $$ select jsonb_build_object('position', pos, 'source', 'escrita', 'consent_version', 'prueba', 'od_sph', '-1.25', 'od_cyl', '-0.50', 'od_axis', '90', 'oi_sph', '-1.00') || extra $$;
 create or replace function public.t_auto(items jsonb) returns jsonb language sql as $$ select coalesce(jsonb_agg(public.t_rx('{}', n::integer)), '[]') from jsonb_array_elements(items) with ordinality e(v, n) where v ->> 'kind' = 'receta' $$;
-create or replace function public.t_buy(items jsonb, total integer, mail text default 'ana@ejemplo.invalid', k uuid default gen_random_uuid(), ship uuid default '40000000-0000-4000-8000-000000000001', rx jsonb default null) returns uuid language sql as $$
-  select (public.create_checkout_order('secreto-local', k, items, jsonb_build_object('name', 'Persona Prueba', 'email', mail, 'phone', '+56 9 1111 1111', 'region', 'Metropolitana', 'comuna', 'Quilicura', 'street', 'Calle', 'street_number', '1'), ship, total, coalesce(rx, public.t_auto(items))) ->> 'order_id')::uuid $$;
+create or replace function public.t_buy(items jsonb, total integer, mail text default 'ana@ejemplo.invalid', k uuid default gen_random_uuid(), ship uuid default '40000000-0000-4000-8000-000000000001', rx jsonb default null, conf boolean default true) returns uuid language plpgsql as $$ declare v uuid; begin
+  v := (public.create_checkout_order('secreto-local', k, items, jsonb_build_object('name', 'Persona Prueba', 'email', mail, 'phone', '+56 9 1111 1111', 'region', 'Metropolitana', 'comuna', 'Quilicura', 'street', 'Calle', 'street_number', '1'), ship, total, coalesce(rx, public.t_auto(items))) ->> 'order_id')::uuid;
+  -- Casi todas las pruebas hablan de otra cosa: el marco sin saldo se da por confirmado. conf => false lo deja como llega.
+  if conf then update public.store_orders set stock_state = 'confirmado', reserved_until = case when rx_state in ('no_aplica', 'lista') then now() + interval '30 minutes' end, open_until = case when rx_state not in ('no_aplica', 'lista') then open_until end where id = v and stock_state = 'por_confirmar';
+    update public.stock_reservations x set status = 'activa' from public.store_orders o where o.id = v and x.order_id = v and o.reserved_until is not null; end if;
+  return v; end $$;
 create or replace function public.t_pay(o uuid, id text, st text, extra jsonb default '{}') returns jsonb language sql as $$
   select public.record_store_payment('secreto-local', o, jsonb_build_object('id', id, 'status', st, 'method', 'debito', 'amount', (select total_clp from public.store_orders where store_orders.id = o), 'currency', 'CLP', 'live_mode', true,
     'updated_at', clock_timestamp(), 'approved_at', case when st in ('approved', 'refunded', 'charged_back') then now() end, 'refunded', 0, 'fee', 1200, 'net', 30000) || extra) $$;
@@ -58,10 +62,10 @@ select t_fails($$select t_buy(jsonb_build_array(t_line('sol', 5), t_line('tres',
 select t_fails($$select public.create_checkout_order('otro', gen_random_uuid(), '[]', '{}', null, 1)$$, 'forbidden', 'sin el secreto del servidor no se crea');
 
 -- Carrito mixto, totales exactos y misma compra enviada dos veces
-insert into t_ids select 'mixto', t_buy(jsonb_build_array(t_line('rx', 2), t_line('pantalla'), t_line('sol')), 38000 * 2 + 38000 + 28000 + 4000, k => '50000000-0000-4000-8000-000000000001');
+insert into t_ids select 'mixto', t_buy(jsonb_build_array(t_line('rx'), t_line('rx'), t_line('pantalla'), t_line('sol')), 38000 * 2 + 38000 + 28000 + 4000, k => '50000000-0000-4000-8000-000000000001');
 select t_eq((t_order(t_id('mixto'))).total_clp, 146000, 'total = líneas + despacho');
 select t_eq((select sum(line_total_clp)::integer from public.store_order_items where order_id = t_id('mixto')), (t_order(t_id('mixto'))).subtotal_clp, 'subtotal = suma de líneas');
-select t_eq((t_order(t_id('mixto'))).product_name, 'Uno y 2 más', 'resumen para el panel');
+select t_eq((t_order(t_id('mixto'))).product_name, 'Uno y 3 más', 'resumen para el panel');
 select t_eq(t_buy(jsonb_build_array(t_line('sol')), 32000, k => '50000000-0000-4000-8000-000000000001'), t_id('mixto'), 'el mismo envío no crea otro pedido');
 
 -- Reserva y último marco
@@ -236,7 +240,7 @@ update public.profiles set role = 'ventas' where id = '00000000-0000-4000-8000-0
 select t_as('00000000-0000-4000-8000-00000000000d');
 set role authenticated;
 select t_ok((select count(*) from public.store_orders) > 1, 'ventas ve los pedidos después de la 04');
-select t_ok((select count(*) from public.store_order_items where order_id = t_id('mixto')) = 3, 'ventas ve cada línea del pedido');
+select t_ok((select count(*) from public.store_order_items where order_id = t_id('mixto')) = 4, 'ventas ve cada línea del pedido');
 select t_eq((select count(*)::integer from public.store_payments), 0, 'ventas no ve pagos ni comisiones');
 select t_eq((select count(*)::integer from public.store_refunds), 0, 'ventas no ve devoluciones');
 select t_eq((select count(*)::integer from public.store_reconciliation), 0, 'ventas no ve el cuadre');
@@ -413,10 +417,79 @@ update private.order_rx set file_bytes = 104857600 where file is not null and or
 select t_fails($$select t_new(jsonb_build_array(t_photo()))$$, 'rx_storage', 'nadie llena la base con fotos');
 select t_eq(t_state(t_rx()), 'lista', 'escribir la graduación sigue funcionando');
 
+-- ---------- Un marco sin stock conocido no se cobra ----------
+select t_as(null);
+select t_fails($$select t_buy(jsonb_build_array(t_line('rx', 2)), 80000, 'doble@ejemplo.invalid')$$, 'invalid_quantity', 'dos pares con receta no caben en una línea');
+select t_ok(t_buy(jsonb_build_array(t_line('rx'), t_line('rx')), 80000, 'doble@ejemplo.invalid', rx => jsonb_build_array(t_rx(), t_rx('{"od_sph": "-2.00"}', 2))) is not null, 'cada uno con la suya, sí');
+insert into public.products (id, slug, name, sku, pair_base_price_clp, is_sample, use) values ('10000000-0000-4000-8000-000000000005', 'cinco', 'Cinco', 'T-5', 28000, true, 'solar');
+insert into public.product_images (product_id, path, kind) values ('10000000-0000-4000-8000-000000000005', 'cinco/a.webp', 'retouched');
+update public.products set status = 'published' where slug = 'cinco';
+create or replace function public.t_cinco(q integer default 1) returns jsonb language sql as $$ select jsonb_build_object('product_id', '10000000-0000-4000-8000-000000000005', 'variant_id', null, 'kind', 'sol', 'quantity', q) $$;
+insert into t_ids select 'sinstock', t_buy(jsonb_build_array(t_cinco()), 32000, 'ss@ejemplo.invalid', conf => false);
+select t_eq((t_order(t_id('sinstock'))).stock_state, 'por_confirmar', 'sin saldo ni vínculo queda por confirmar');
+select t_ok((t_order(t_id('sinstock'))).reserved_until is null and (t_order(t_id('sinstock'))).open_until > now() + interval '6 days', 'y espera días, no media hora');
+select t_fails($$select public.renew_checkout('secreto-local', t_id('sinstock'), t_tok('sinstock'))$$, 'stock_pending', 'no se puede pagar');
+select public.set_checkout_preference('secreto-local', t_id('sinstock'), 'colada');
+select t_ok((t_order(t_id('sinstock'))).mp_preference_id is null, 'ni se anota un cobro');
+select t_eq(public.get_store_order(t_id('sinstock'), t_tok('sinstock')) ->> 'stock_state', 'por_confirmar', 'quien compra lo sabe');
+select t_as('00000000-0000-4000-8000-00000000000a');
+set role authenticated;
+select public.admin_move_stock('10000000-0000-4000-8000-000000000001', '20000000-0000-4000-8000-000000000009', 'entrada', 1, 'Compra', gen_random_uuid());
+reset role;
+select t_as(null);
+insert into t_ids select 'mezcla', t_buy(jsonb_build_array(t_line('rx') || '{"variant_id": "20000000-0000-4000-8000-000000000009"}', t_cinco()), 70000, 'mz@ejemplo.invalid', conf => false);
+select t_eq((t_order(t_id('mezcla'))).stock_state, 'por_confirmar', 'basta un marco sin dato para no cobrar el pedido');
+select t_eq((t_order(t_id('mezcla'))).rx_state, 'lista', 'aunque la receta quepa');
+set role anon;
+select t_fails($$select public.admin_confirm_order_stock(t_id('sinstock'))$$, 'permission denied', 'anónimo no confirma stock');
+reset role;
+select t_as('00000000-0000-4000-8000-00000000000b');
+set role authenticated;
+select t_fails($$select public.admin_confirm_order_stock(t_id('sinstock'))$$, 'not_admin', 'un cliente no confirma su propio marco');
+reset role;
+select t_as('00000000-0000-4000-8000-00000000000a');
+set role authenticated;
+select t_fails($$select public.admin_move_order(t_id('sinstock'), 'pending_payment', 'paid', 'Transferencia')$$, 'stock_pending', 'marcar pagado a mano tampoco lo salta');
+reset role;
+select t_as('00000000-0000-4000-8000-00000000000d');
+set role authenticated;
+select public.admin_confirm_order_stock(t_id('sinstock'));
+select t_fails($$select public.admin_confirm_order_stock(t_id('sinstock'))$$, 'status_conflict', 'se confirma una vez');
+reset role;
+select t_eq((t_order(t_id('sinstock'))).stock_confirmed_by, '00000000-0000-4000-8000-00000000000d'::uuid, 'queda quién lo confirmó');
+select t_as(null);
+select t_eq((public.renew_checkout('secreto-local', t_id('sinstock'), t_tok('sinstock')) ->> 'total_clp')::integer, 32000, 'confirmado, ya se puede pagar');
+select t_eq(t_pay(t_id('sinstock'), '601', 'approved') ->> 'status', 'paid', 'y se paga');
+-- Se cargó el saldo mientras esperaba: desde ahí se descuenta de verdad
+insert into t_ids select 'luego', t_buy(jsonb_build_array(t_cinco()), 32000, 'l1@ejemplo.invalid', conf => false);
+insert into t_ids select 'luego2', t_buy(jsonb_build_array(t_cinco()), 32000, 'l2@ejemplo.invalid', conf => false);
+select t_as('00000000-0000-4000-8000-00000000000a');
+set role authenticated;
+select public.admin_move_stock('10000000-0000-4000-8000-000000000005', null, 'entrada', 1, 'Compra', gen_random_uuid());
+select public.admin_confirm_order_stock(t_id('luego')), public.admin_confirm_order_stock(t_id('luego2'));
+reset role;
+select t_as(null);
+select t_ok(public.renew_checkout('secreto-local', t_id('luego'), t_tok('luego')) is not null, 'el primero en pagar aparta la única unidad');
+select t_fails($$select public.renew_checkout('secreto-local', t_id('luego2'), t_tok('luego2'))$$, 'out_of_stock', 'el segundo no se cobra aunque se haya confirmado');
+select t_eq(t_pay(t_id('luego'), '602', 'approved') ->> 'status', 'paid', 'pagado');
+select t_eq((select on_hand from public.stock_items where product_id = '10000000-0000-4000-8000-000000000005'), 0, 'y descuenta el saldo cargado');
+insert into t_ids select 'colado', t_buy(jsonb_build_array(t_line('sol') || '{"product_id": "10000000-0000-4000-8000-000000000003"}'), 32000, 'cl@ejemplo.invalid', conf => false);
+update public.store_orders set stock_state = 'por_confirmar' where id = t_id('colado');
+select t_eq(t_pay(t_id('colado'), '603', 'approved') ->> 'status', 'paid', 'un pago que igual entró se reconoce');
+select t_eq((select count(*)::integer from public.store_alerts where order_id = t_id('colado') and kind = 'sin_stock'), 1, 'y avisa que falta confirmar el marco');
+
 -- Cuadre
 select t_as('00000000-0000-4000-8000-00000000000a');
 select t_ok((select count(*) from public.store_reconciliation) > 3, 'administración ve el cuadre');
 select t_ok((select bool_and(charged_clp = total_clp) from public.store_reconciliation where status in ('paid', 'ordered', 'shipped')), 'cobrado = total en cada pedido pagado');
+update public.lentia_outbox set status = 'hecho' where kind = 'venta';
+create or replace function public.t_square(p text) returns boolean language sql as $$ select balanced from public.store_reconciliation where order_id = t_id(p) $$;
+select t_ok(t_square('sinstock'), 'pagado y anotado en Lentia: cuadra');
+select t_ok(not t_square('mixto'), 'un contracargo no cuadra solo');
+select t_ok(not t_square('otro'), 'cancelado con la plata adentro no cuadra');
+select t_ok(not t_square('a'), 'con un cobro repetido sin devolver no cuadra');
+select t_pay(t_id('a'), '103', 'refunded', '{"refunded": 32000}');
+select t_ok(t_square('a'), 'devueltos el repetido y el pedido completo, cuadra');
 select t_eq((select iva_included_clp from public.store_reconciliation where order_id = t_id('mixto')), 146000 - 122689, 'IVA incluido en pesos enteros');
 select t_ok((select sum(on_hand) from public.stock_items) = (select sum(delta) from public.stock_movements), 'saldo = suma de movimientos');
 do $$ begin raise notice 'COMPRAS_OK'; end $$;
