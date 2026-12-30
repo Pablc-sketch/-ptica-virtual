@@ -371,3 +371,6 @@ main { min-height:78svh; }
 @media (max-width:960px) { .pv-spin { height:auto; aspect-ratio:1/1; } }
 .ms figcaption b { white-space:nowrap; }
 @media (max-width:620px) { .cl-head { min-height:620px; } .cl-head>img { inset:-16% 0 auto!important; height:116%!important; } }
+/* Mientras carga, el pie queda fuera de la pantalla: así nada salta cuando llega el contenido. */
+.pv-wait { min-height:100svh; }
+.pv-spin .pv-wait { min-height:0; }
