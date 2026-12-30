@@ -63,7 +63,10 @@
   ],
   "scale": 1
  },
- "spin": null,
+ "spin": {
+  "path": "/models/sol-riva/giro-{n}.webp",
+  "count": 36
+ },
  "stills": [
   "/models/sol-riva/tres-cuartos.webp",
   "/models/sol-riva/frente.webp",

@@ -63,7 +63,10 @@
   ],
   "scale": 1
  },
- "spin": null,
+ "spin": {
+  "path": "/models/optico-manhattan/giro-{n}.webp",
+  "count": 36
+ },
  "stills": [
   "/models/optico-manhattan/tres-cuartos.webp",
   "/models/optico-manhattan/frente.webp",
