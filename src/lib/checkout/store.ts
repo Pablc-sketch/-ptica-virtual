@@ -30,14 +30,15 @@ export async function siteUrl(): Promise<string> {
 }
 
 /** Aparta en Lentia si corresponde y abre el cobro por el total que calculó la base. */
-async function openPayment(o: Opened, title: string, email: string): Promise<CheckoutResult> {
+async function openPayment(o: Opened, title: string, email: string, isNew: boolean): Promise<CheckoutResult> {
   const supabase = await createClient(), order = { id: o.order_id, token: o.access_token };
   const cancel = (reason: "expired" | "lentia_sin_stock") => supabase.rpc("cancel_unpaid_checkout", { p_secret: secret(), p_order: o.order_id, p_reason: reason });
   if (o.needs_lentia) {
     const r = await reserveInLentia(o.order_id);
     if (r === "out_of_stock") { await cancel("lentia_sin_stock"); return { ok: false, error: { code: "out_of_stock", position: null } }; }
     // Sin respuesta de Lentia no se cobra: no hay forma de saber si el marco sigue ahí.
-    if (r === "unknown") { await cancel("expired"); return { ok: false, error: { code: "stock_unknown" } }; }
+    // El pedido que ya existía sigue abierto para intentarlo después; el recién creado se cierra.
+    if (r === "unknown") { if (isNew) await cancel("expired"); return { ok: false, error: { code: "stock_unknown" } }; }
   }
   try {
     const pref = await createPreference({ orderId: o.order_id, token: o.access_token, totalClp: o.total_clp, email, siteUrl: await siteUrl(), title, expiresAt: o.reserved_until });
@@ -77,14 +78,14 @@ export const storeBackend: CheckoutBackend = {
     const o = data as Opened;
     // El mismo formulario enviado de nuevo cuando ya se resolvió: se muestra el pedido, no se cobra otra vez.
     if (o.status !== "pending_payment") return { ok: true, orderId: o.order_id, token: o.access_token, payUrl: `/pedido/${o.order_id}?t=${o.access_token}` };
-    return openPayment(o, "Compra en Óptica Global", i.contact.email);
+    return openPayment(o, "Compra en Óptica Global", i.contact.email, true);
   },
   async retry(id, token) {
     if (!paymentsEnabled()) return { ok: false, error: { code: "closed" } };
     const { data, error } = await (await createClient()).rpc("renew_checkout", { p_secret: secret(), p_order: id, p_token: token });
     if (error || !data) return { ok: false, error: checkoutError(error?.message ?? "") };
     const o = data as Opened & { title: string; email: string };
-    return openPayment(o, `Óptica Global · ${o.title}`, o.email);
+    return openPayment(o, `Óptica Global · ${o.title}`, o.email, false);
   },
   async order(id, token) {
     const { data, error } = await (await createClient()).rpc("get_store_order", { p_order: id, p_token: token });

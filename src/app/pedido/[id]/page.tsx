@@ -121,7 +121,7 @@ async function Pedido({ params, searchParams }: PageProps<"/pedido/[id]">) {
 export default function PedidoPage(props: PageProps<"/pedido/[id]">) {
   return (
     <main className="container-page py-10 md:py-14">
-      {isDemo() && <DemoNotice />}
+      <DemoNotice />
       <Suspense fallback={<p role="status" className="text-muted">Buscando tu pedido…</p>}><Pedido {...props} /></Suspense>
     </main>
   );

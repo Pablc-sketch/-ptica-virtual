@@ -3,7 +3,6 @@ import { Suspense } from "react";
 import { DemoNotice } from "@/components/demo-notice";
 import type { Address } from "@/lib/addresses";
 import { getCheckout } from "@/lib/checkout";
-import { isDemo } from "@/lib/checkout/mode";
 import { getSession } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { CheckoutForm, type Account } from "./checkout-form";
@@ -25,7 +24,7 @@ export default function ComprarPage() {
   return (
     <main className="container-page">
       <div className="page-heading"><div><h1>Finalizar compra</h1></div><p className="heading-note">Ves el total completo, con la entrega incluida, antes de pagar.</p></div>
-      {isDemo() && <DemoNotice />}
+      <DemoNotice />
       <Suspense fallback={<p role="status" className="text-muted">Cargando…</p>}><Checkout /></Suspense>
     </main>
   );

@@ -138,6 +138,7 @@ describe.skipIf(!process.env.COMPRAS_IT)("compra completa: tienda, Mercado Pago 
     const o = opened(await buy([line(LENTIA)])), id = mp.pay(o.orderId, 42000), stock = Number(await lentiaStockOf(2));
     state.lentia.down = true;
     expect(await buy([line(LENTIA)])).toEqual({ ok: false, error: { code: "stock_unknown" } });
+    expect(await storeBackend.retry(o.orderId, o.token)).toEqual({ ok: false, error: { code: "stock_unknown" } }); expect((await order(o.orderId)).status).toBe("pending_payment");
     expect(await notify(id)).toBe(200); expect((await order(o.orderId)).status).toBe("paid");
     state.lentia.down = false; await due(); await flushLentia(o.orderId); // Lentia aún no ve el pago en su propia sincronización
     expect(await one(STORE_DB, `select last_error from public.lentia_outbox where order_id = '${o.orderId}' and kind = 'venta'`)).toContain("pago_sin_archivo");

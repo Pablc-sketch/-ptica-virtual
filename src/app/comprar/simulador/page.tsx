@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { connection } from "next/server";
 import { Suspense } from "react";
 import { DemoNotice } from "@/components/demo-notice";
 import { SubmitButton } from "@/components/submit-button";
@@ -11,6 +12,8 @@ import { simulatePayment } from "../actions";
 export const metadata: Metadata = { title: "Simulador de pago", robots: { index: false, follow: false } };
 
 async function Simulator({ searchParams }: Pick<PageProps<"/comprar/simulador">, "searchParams">) {
+  await connection();
+  if (!isDemo()) notFound();
   const q = await searchParams, id = typeof q.pedido === "string" ? q.pedido : "", token = typeof q.t === "string" ? q.t : "";
   const o = await demoOrder(id, token);
   if (!o) return <p role="alert">Esa compra de prueba ya no existe. Empieza de nuevo desde el carrito.</p>;
@@ -37,7 +40,6 @@ async function Simulator({ searchParams }: Pick<PageProps<"/comprar/simulador">,
 }
 
 export default function SimuladorPage({ searchParams }: PageProps<"/comprar/simulador">) {
-  if (!isDemo()) notFound();
   return (
     <main className="container-page">
       <div className="page-heading"><div><h1>Pago simulado</h1></div></div>
