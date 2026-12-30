@@ -1,4 +1,4 @@
-import { cartKey } from "./pricing";
+import { cartKey, pairKey } from "./pricing";
 import type { CartItem, LensTreatment, RxLimits, RxValue } from "./types";
 
 // La receta de cada par. Viaja una vez, del formulario a la base: no va al carrito, a la dirección, a una cookie ni a un registro.
@@ -39,4 +39,8 @@ export function parsePowers(raw: unknown): Extract<RxValue, { source: "escrita" 
 }
 
 export type RxLine = { key: string; position: number };
-export const rxLines = (items: CartItem[]): RxLine[] => items.flatMap((i, n) => (i.lens.kind === "receta" ? [{ key: cartKey(i), position: n + 1 }] : []));
+/** Recibe las líneas ya separadas por par con onePerRx(). */
+export function rxLines(items: CartItem[]): RxLine[] {
+  const seen = new Map<string, number>();
+  return items.flatMap((i, n) => { if (i.lens.kind !== "receta") return []; const k = cartKey(i), copy = (seen.get(k) ?? 0) + 1; seen.set(k, copy); return [{ key: pairKey(k, copy), position: n + 1 }]; });
+}

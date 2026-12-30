@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { demoRxState } from "../src/lib/checkout/demo";
 import { DEFAULT_RX_LIMITS, parsePowers, RX_FILE_MAX, rxLines, rxReason } from "../src/lib/checkout/rx";
+import { cartKey, onePerRx } from "../src/lib/checkout/pricing";
 import { readRx } from "../src/lib/checkout/rx-form";
 import type { CartItem, RxValue } from "../src/lib/checkout/types";
 
@@ -35,6 +36,15 @@ describe("lo que llega del formulario", () => {
   it("solo los pares con aumento piden receta", () => {
     const i = (lens: CartItem["lens"]): CartItem => ({ productId: crypto.randomUUID(), variantId: null, quantity: 1, lens });
     expect(rxLines([i({ kind: "sol" }), i({ kind: "receta", use: "lejos", treatment: "basico" }), i({ kind: "sin_aumento", treatment: "filtro-azul" })]).map((x) => x.position)).toEqual([2]);
+  });
+  it("dos lentes iguales con aumento son dos pares y ninguno pasa sin su receta", async () => {
+    const id = crypto.randomUUID(), i = (lens: CartItem["lens"], quantity: number): CartItem => ({ productId: id, variantId: null, quantity, lens }), near = i({ kind: "receta", use: "cerca", treatment: "antirreflejo" }, 3);
+    const split = onePerRx([i({ kind: "sol" }, 2), near]), K = cartKey(near);
+    expect(split.map((l) => l.quantity)).toEqual([2, 1, 1, 1]); expect(rxLines(split)).toEqual([{ key: K, position: 2 }, { key: `${K}#2`, position: 3 }, { key: `${K}#3`, position: 4 }]);
+    const send = (...e: unknown[]) => readRx(form(e), rxLines(split));
+    expect(await send({ key: K, from: K, value: rx() })).toEqual({ ok: false, key: `${K}#2`, why: "falta" });
+    const r = await send({ key: K, from: K, value: rx() }, { key: `${K}#2`, from: K }, { key: `${K}#3`, from: `${K}#3`, value: rx({ od_sph: -3 }) });
+    expect(r.ok && r.rx.map((v) => [v.position, v.source === "escrita" && v.od_sph])).toEqual([[2, -1.25], [3, -1.25], [4, -3]]);
   });
   it("exige permiso y una receta por par, y dice cuál falta", async () => {
     expect(await readRx(new FormData(), [])).toEqual({ ok: true, rx: [] });

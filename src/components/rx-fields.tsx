@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { PowerField } from "@/components/power-field";
 import { parsePowers, RX_FILE_MAX, RX_REASON_TEXT, rxReason, type RxReason } from "@/lib/checkout/rx";
 import type { LensTreatment, RxLimits, RxValue } from "@/lib/checkout/types";
@@ -9,9 +9,10 @@ import { emptyPower, readAxis, readMillimetres, readPower, type SignedPower } fr
 export type RxPair = { key: string; title: string; detail: string; treatment: LensTreatment; use: "lejos" | "cerca" };
 export type SavedRx = { id: string; label: string };
 type Eye = { sph: SignedPower; cyl: SignedPower; axis: string };
-type Draft = { same: boolean; mode: "escrita" | "foto" | "cuenta"; od: Eye; oi: Eye; add: SignedPower; pd: string; prism: boolean; file: File | null; note: string; busy: boolean; saved: string };
+/** `same` null: aún no elige si este par lleva la receta del primero. */
+type Draft = { same: boolean | null; mode: "escrita" | "foto" | "cuenta"; od: Eye; oi: Eye; add: SignedPower; pd: string; prism: boolean; file: File | null; note: string; busy: boolean; saved: string };
 const eye = (): Eye => ({ sph: emptyPower(), cyl: emptyPower(), axis: "" });
-const blank = (same: boolean): Draft => ({ same, mode: "escrita", od: eye(), oi: eye(), add: emptyPower(), pd: "", prism: false, file: null, note: "", busy: false, saved: "" });
+const blank = (same: boolean | null): Draft => ({ same, mode: "escrita", od: eye(), oi: eye(), add: emptyPower(), pd: "", prism: false, file: null, note: "", busy: false, saved: "" });
 
 /** La foto se achica en el equipo de quien la sube: pesa menos y pierde la ubicación y los datos del celular. */
 async function prepare(file: File): Promise<File> {
@@ -37,20 +38,23 @@ function valueOf(d: Draft): RxValue | null {
 
 /** Lo escrito vive solo en esta pantalla hasta enviarlo: no se guarda en el navegador ni en el carrito. */
 export function useRx(pairs: RxPair[], limits: RxLimits, saved: SavedRx[]) {
-  const [drafts, setDrafts] = useState<Record<string, Draft>>({});
-  const get = (key: string): Draft => drafts[key] ?? { ...blank(key !== pairs[0]?.key), saved: saved[0]?.id ?? "" };
+  const [drafts, setDrafts] = useState<Record<string, Draft>>({}), uid = useId();
+  const get = (key: string): Draft => drafts[key] ?? { ...blank(key === pairs[0]?.key ? false : null), saved: saved[0]?.id ?? "" };
   const set = (key: string, change: Partial<Draft>) => setDrafts((all) => ({ ...all, [key]: { ...(all[key] ?? get(key)), ...change } }));
   const source = (key: string) => (get(key).same && pairs[0] && key !== pairs[0].key ? pairs[0].key : key);
-  const status = pairs.map((p) => { const value = valueOf(get(source(p.key))); return { key: p.key, value, reason: value ? rxReason(p.treatment, p.use, value, limits) : null }; });
+  // El primer par siempre escribe la suya. En los demás nada viene elegido: heredar una receta sin querer es fabricar mal un lente.
+  const asked = (key: string) => key !== pairs[0]?.key && get(key).same === null, ready = (key: string) => (asked(key) ? null : valueOf(get(source(key))));
+  const status = pairs.map((p) => { const value = ready(p.key); return { key: p.key, value, reason: value ? rxReason(p.treatment, p.use, value, limits) : null }; });
   return {
-    pairs, saved, get, set, source, status, busy: Object.values(drafts).some((d) => d.busy),
-    review: status.some((s) => s.reason !== null),
+    uid, pairs, saved, get, set, source, asked, status, busy: Object.values(drafts).some((d) => d.busy),
+    // Con foto o con la receta de la cuenta ya se sabe que hay que revisarla, aunque falte elegir el archivo.
+    review: pairs.some((p, n) => status[n].reason !== null || (!asked(p.key) && get(source(p.key)).mode !== "escrita")),
     append(form: FormData) {
-      form.set("receta", JSON.stringify(pairs.map((p) => { const from = source(p.key); return { key: p.key, from, value: from === p.key ? valueOf(get(from)) : undefined }; })));
+      form.set("receta", JSON.stringify(pairs.map((p) => { const from = source(p.key); return { key: p.key, from, value: from === p.key ? ready(from) : undefined }; })));
       for (const p of pairs) { const d = get(p.key); if (source(p.key) === p.key && d.mode === "foto" && d.file) form.set(`receta-archivo:${p.key}`, d.file); }
     },
     /** Cambia si cambia la receta, sin contener la graduación. */
-    stamp: () => JSON.stringify(pairs.map((p) => { const d = get(source(p.key)); return [p.key, valueOf(d), d.file?.size, d.file?.lastModified]; })),
+    stamp: () => JSON.stringify(pairs.map((p) => { const d = get(source(p.key)); return [p.key, ready(p.key), d.file?.size, d.file?.lastModified]; })),
   };
 }
 export type Rx = ReturnType<typeof useRx>;
@@ -73,7 +77,7 @@ const WHY = { falta: "Falta tu receta. Completa los dos ojos, y el eje si hay ci
 const NEAR = "Para cerca necesitamos también la adición (ADD).";
 
 function Pair({ rx, p, n, problem }: { rx: Rx; p: RxPair; n: number; problem: RxProblem | null }) {
-  const d = rx.get(p.key), set = (c: Partial<Draft>) => rx.set(p.key, c), shared = rx.source(p.key) !== p.key, s = rx.status[n], id = `receta-${n}`;
+  const d = rx.get(p.key), set = (c: Partial<Draft>) => rx.set(p.key, c), shared = rx.source(p.key) !== p.key, s = rx.status[n], id = `${rx.uid}receta-${n}`, asked = rx.asked(p.key);
   const near = rx.pairs.some((x) => x.use === "cerca" && rx.source(x.key) === p.key), bad = problem?.key === p.key && problem.why !== "permiso";
   async function pick(f: File | undefined) {
     if (!f) return;
@@ -83,8 +87,11 @@ function Pair({ rx, p, n, problem }: { rx: Rx; p: RxPair; n: number; problem: Rx
   return (
     <div id={id} tabIndex={-1} className="border-t border-line pt-5 outline-none first:border-t-0 first:pt-0">
       {rx.pairs.length > 1 && <p className="mb-2"><strong>{p.title}</strong><span className="block text-sm text-muted">{p.detail}</span></p>}
-      {n > 0 && <label className="mb-3 flex items-center gap-2"><input type="checkbox" className="h-5 w-5" checked={d.same} onChange={(e) => set({ same: e.target.checked })} />Es la misma receta del primer par</label>}
-      {!shared && <>
+      {n > 0 && <div className="rx-segment rx-method mb-3" role="group" aria-label={`Receta de ${p.title}`}>
+        <button type="button" aria-pressed={d.same === true} onClick={() => set({ same: true })}>La misma receta<small>La del primer par</small></button>
+        <button type="button" aria-pressed={d.same === false} onClick={() => set({ same: false })}>Otra receta<small>Para otra persona u otro uso</small></button>
+      </div>}
+      {!shared && !asked && <>
         <div className="rx-segment rx-method" role="group" aria-label="Cómo mandas tu receta" style={rx.saved.length ? { gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))" } : undefined}>
           <button type="button" aria-pressed={d.mode === "escrita"} onClick={() => set({ mode: "escrita" })}>Escribirla<small>Sabes el precio al tiro</small></button>
           <button type="button" aria-pressed={d.mode === "foto"} onClick={() => set({ mode: "foto" })}>Subir una foto<small>La revisamos primero</small></button>
@@ -97,7 +104,8 @@ function Pair({ rx, p, n, problem }: { rx: Rx; p: RxPair; n: number; problem: Rx
             <EyeFields id={`${id}-oi`} name="Ojo izquierdo" short="OI" value={d.oi} onChange={(oi) => set({ oi })} />
           </div>
           {near && <div className="rx-common-add"><PowerField id={`${id}-add`} label="Adición, ADD" value={d.add} onChange={(add) => set({ add })} help={`${NEAR} Si es distinta en cada ojo, sube una foto.`} addition /></div>}
-          <label className="mt-4 block max-w-xs">Distancia pupilar, DP (opcional)<input className="field mt-1" inputMode="decimal" maxLength={5} placeholder="Ej.: 62" value={d.pd} onChange={(e) => set({ pd: e.target.value })} /></label>
+          <label className="mt-4 block max-w-xs">Distancia pupilar, DP (opcional)<input className="field mt-1" inputMode="decimal" maxLength={5} placeholder="Ej.: 62" value={d.pd} onChange={(e) => set({ pd: e.target.value })} aria-describedby={`${id}-dp`} /></label>
+          <p id={`${id}-dp`} className="rx-help">¿No sale en tu receta? Te ayudamos a medirla antes de fabricar.</p>
           <label className="mt-3 flex items-center gap-2"><input type="checkbox" className="h-5 w-5" checked={d.prism} onChange={(e) => set({ prism: e.target.checked })} />Mi receta indica prisma</label>
         </>}
         {d.mode === "foto" && <div>
@@ -107,7 +115,7 @@ function Pair({ rx, p, n, problem }: { rx: Rx; p: RxPair; n: number; problem: Rx
         </div>}
         {d.mode === "cuenta" && <label className="block max-w-sm">Receta guardada<select className="field mt-1" value={d.saved} onChange={(e) => set({ saved: e.target.value })}>{rx.saved.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</select></label>}
       </>}
-      {bad && <p role="alert" className="mt-3 text-sm font-medium text-olive">{WHY[problem.why]}</p>}
+      {bad && <p role="alert" className="mt-3 text-sm font-medium text-olive">{asked ? "Elige si este par lleva la misma receta u otra." : WHY[problem.why]}</p>}
       <p role="status" className="mt-3 text-sm">{s.value && (s.reason === null ? <strong>Tu graduación entra en el precio.</strong> : <><strong>La revisamos antes de cobrarte.</strong> {RX_REASON_TEXT[s.reason as RxReason]}</>)}</p>
     </div>
   );
@@ -123,4 +131,4 @@ export function RxFields({ rx, problem, heading = "Tu receta" }: { rx: Rx; probl
     </fieldset>
   );
 }
-export const focusRx = (rx: Rx, p: RxProblem) => { const n = Math.max(0, rx.pairs.findIndex((x) => x.key === p.key)), el = document.getElementById(`receta-${n}`); el?.scrollIntoView({ block: "center" }); el?.focus({ preventScroll: true }); };
+export const focusRx = (rx: Rx, p: RxProblem) => { const n = Math.max(0, rx.pairs.findIndex((x) => x.key === p.key)), el = document.getElementById(`${rx.uid}receta-${n}`); el?.scrollIntoView({ block: "center" }); el?.focus({ preventScroll: true }); };
