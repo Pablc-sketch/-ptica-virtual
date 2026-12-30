@@ -16,10 +16,11 @@
 .hs .sun { z-index:0; }
 .has-scene .sun { display:none; }
 .hs-scene { position:absolute; inset:0; z-index:0; overflow:hidden; container-type:size; opacity:0; transition:opacity .8s var(--out); --x:var(--dx); --y:var(--dy); --w:var(--dw); --at:70cqw; --r:1.7778; --size:max(100cqw,100cqh*var(--r)); }
+.hs-cover { --left:clamp(100cqw - var(--size),var(--at) - var(--size)*var(--x),0px); }
 .hs-scene.is-on { opacity:1; }
-.hs-cover { position:absolute; isolation:isolate; width:var(--size); aspect-ratio:var(--r); left:clamp(100cqw - var(--size),var(--at) - var(--size)*var(--x),0px); top:calc((100cqh - var(--size)/var(--r))/2); }
+.hs-cover { position:absolute; isolation:isolate; width:var(--size); aspect-ratio:var(--r); left:var(--left); top:calc((100cqh - var(--size)/var(--r))/2); }
 .hs-cover img { position:absolute; inset:0; width:100%; height:100%; }
-.hs-wall { position:absolute; left:50%; top:33%; transform:translate(-50%,-50%); font-family:var(--display); font-size:min(calc(var(--size)*.8/var(--em)),calc(var(--size)*.25)); line-height:1; white-space:nowrap; color:#ffffff8f; }
+.hs-wall { position:absolute; left:calc(50cqw - var(--left)); top:33%; transform:translate(-50%,-50%); font-family:var(--display); font-size:min(calc(84cqw/var(--em)),calc(var(--size)*.25)); line-height:1; white-space:nowrap; color:#ffffff8f; }
 .hs-cover .hs-real { inset:auto; left:calc(var(--x)*100%); top:calc(var(--y)*100%); width:calc(var(--w)*100%); height:auto; max-width:none; transform:translate(-50%,-50%); mix-blend-mode:multiply; }
 .hs-note { position:absolute; right:14px; top:92px; padding:3px 9px; border-radius:4px; background:#10292bb8; color:#fff; font-size:13px; }
 .pv-spin { position:relative; width:100%; height:min(720px,calc(100svh - 120px)); }
@@ -385,3 +386,6 @@ main { min-height:78svh; }
 /* Mientras carga, el pie queda fuera de la pantalla: así nada salta cuando llega el contenido. */
 .pv-wait { min-height:100svh; }
 .pv-spin .pv-wait { min-height:0; }
+@media (max-width:345px) { .hd .brand-symbol { width:34px; height:22px; } .hd .brand-wordmark { width:104px; height:15px; } }
+.cu-pick .lnk { padding:9px 0; }
+.pv-path a { display:inline-block; padding:10px 0; }

@@ -56,9 +56,9 @@ export function CartView() {
               <p className="text-sm text-muted">{[l.color, l.lensLabel].filter(Boolean).join(". ")}</p>
               {l.problem ? <p role="alert" className="mt-2 border-l-2 border-olive pl-3 text-sm font-medium">{l.problem} Quítalo o cámbialo para seguir.</p>
                 : <p className="mt-1 text-xs text-muted">{STOCK_TEXT[l.availability.state]}</p>}
-              <div className="mt-3 flex items-center gap-4">
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3">
                 <label className="flex items-center gap-2 text-sm">Cantidad
-                  <select className="field !min-h-11 !w-20" value={l.item.quantity} onChange={(e) => setCartQuantity(l.key, Number(e.target.value))}>
+                  <select className="field !min-h-11 !w-[68px]" value={l.item.quantity} onChange={(e) => setCartQuantity(l.key, Number(e.target.value))}>
                     {Array.from({ length: MAX_PER_LINE }, (_, i) => <option key={i}>{i + 1}</option>)}
                   </select>
                 </label>
