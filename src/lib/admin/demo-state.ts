@@ -110,6 +110,7 @@ export function apply(s: DemoState, x: DemoAction, now: Date): void {
     const o = s.orders.find((i) => i.id === x.o);
     if (!o?.paymentId || !o.paidAt) throw new Error("not_found");
     if (x.m + s.refunds.filter((r) => r.orderId === o.id).reduce((a, r) => a + r.amountClp, 0) > o.totalClp) throw new Error("refund_too_high");
+    o.refundedClp = (o.refundedClp ?? 0) + x.m;
     s.refunds.push({ id: x.id, orderId: o.id, paymentId: o.paymentId, amountClp: x.m, reason: x.r, status: "aprobada", at: new Date(x.t).toISOString() });
     // Devolver todo cierra el pedido si todavía no se despacha, igual que en la compra real.
     if (s.refunds.filter((r) => r.orderId === o.id).reduce((a, r) => a + r.amountClp, 0) >= o.totalClp && canMove(o.status, "cancelled")) apply(s, { a: "order", id: o.id, to: "cancelled", note: `Dinero devuelto: ${x.r}`, t: x.t }, now);

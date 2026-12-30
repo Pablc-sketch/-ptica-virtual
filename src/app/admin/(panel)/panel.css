@@ -143,3 +143,5 @@
   .pn-savebar { padding:10px 14px; gap:8px; } .pn-savebar>div { width:100%; } .pn-savebar>div .pn-btn { flex:1; padding:0 10px; } .pn-versions>li { flex-direction:column; align-items:stretch; gap:8px; }
 }
 .pn-form+.pn-soft { margin-top:14px; }
+.pn-wide-field { grid-column:1/-1; }
+@media (max-width:820px) { .pn .pn-order details>summary { grid-template-columns:60px minmax(0,1fr) 44px; } .pn .pn-order .pn-thumb { grid-row:auto; } .pn .pn-order summary>:nth-child(3) { grid-column:3; grid-row:1; } }

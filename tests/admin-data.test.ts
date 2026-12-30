@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { orderMargin, totals } from "@/lib/admin/analytics";
 import { sampleFrameGlb } from "@/lib/admin/frame-glb";
 import { glbBounds, guessAnchors, parseSheet, readGlb } from "@/lib/model3d/glb-tools";
 import type { AdminData } from "@/lib/admin/types";
@@ -123,6 +124,9 @@ describe("versión de prueba completa", () => {
     expect((await a.refund(ask("r1", o.totalClp + 1))).error).toContain("más de lo que queda");
     await a.refund(ask("r1", 5000)); a = await demo(); await a.refund(ask("r1", 5000)); a = await demo();
     expect((await a.money(o.id)).refunds.map((r) => r.amountClp)).toEqual([5000]); expect((await a.order(o.id))!.order.status).toBe("paid");
+    // Ventas y margen bajan justo lo devuelto, ni un peso más.
+    const day = (list: typeof o[]) => totals(list.filter((x) => x.id === o.id)), after = await a.orders();
+    expect(day(after).sales).toBe(o.totalClp - 5000); expect(orderMargin(after.find((x) => x.id === o.id)!)).toBe(orderMargin(o)! - 5000);
     await a.refund(ask("r2", o.totalClp - 5000)); a = await demo(); expect((await a.order(o.id))!.order.status).toBe("cancelled");
   });
   it("portada: borrador, publicar, volver atrás y registro", async () => {

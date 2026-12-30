@@ -105,7 +105,7 @@ export function ModelForm({ frames, demo, connected, creditClp, initial }: { fra
     <form className="pn-form pn-model" onSubmit={(e) => { e.preventDefault(); submit(); }}>
       <div className="pn-fields">
         <label className="pn-field"><span>Marco</span><select value={product} onChange={(e) => { setProduct(e.target.value); setColor(""); setMm({}); }}><option value="" disabled>Elegir</option>{frames.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}</select></label>
-        <div className="pn-field"><span id="origen">Desde</span><div className="pn-seg" role="group" aria-labelledby="origen">{([["blender", "Blender"], ["archivo", "Otro archivo 3D"], ["fotos", "Fotos con Meshy"]] as const).map(([k, t]) => <button key={k} type="button" aria-pressed={origin === k} onClick={() => { setOrigin(k); setError(""); }}>{t}</button>)}</div></div>
+        <div className="pn-field pn-wide-field"><span id="origen">Desde</span><div className="pn-seg" role="group" aria-labelledby="origen">{([["blender", "Blender"], ["archivo", "Otro archivo 3D"], ["fotos", "Fotos con Meshy"]] as const).map(([k, t]) => <button key={k} type="button" aria-pressed={origin === k} onClick={() => { setOrigin(k); setError(""); }}>{t}</button>)}</div></div>
         {origin !== "fotos" && frame && frame.colors.length > 1 && <label className="pn-field"><span>Color de este modelo</span><select value={color} onChange={(e) => setColor(e.target.value)}><option value="" disabled>Elegir</option>{frame.colors.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select><small>Cada color lleva su propio modelo.</small></label>}
       </div>
       {origin === "fotos" ? <>

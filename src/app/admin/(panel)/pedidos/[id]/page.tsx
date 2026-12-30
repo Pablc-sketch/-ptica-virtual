@@ -69,7 +69,7 @@ async function Detail({ params }: { params: PageProps<"/admin/pedidos/[id]">["pa
           </Panel>
           {boss && <Panel id="plata" title="Lo que deja este pedido" note="Costos en pesos, tal como los pagas. Se copian al momento del pago; aquí los corriges si algo salió distinto.">
             {o.paidAt ? <>
-              <dl className="pn-sum"><div><dt>Cobrado</dt><dd>{clp(o.totalClp)}</dd></div><div><dt>Costos</dt><dd>{cost === null ? "Faltan datos" : `−${clp(cost)}`}</dd></div><div className="pn-total"><dt>Margen antes de impuestos</dt><dd>{margin === null ? "Sin calcular" : clp(margin)}</dd></div></dl>
+              <dl className="pn-sum"><div><dt>Cobrado</dt><dd>{clp(o.totalClp)}</dd></div>{!!o.refundedClp && <div><dt>Devuelto</dt><dd>−{clp(o.refundedClp)}</dd></div>}<div><dt>Costos</dt><dd>{cost === null ? "Faltan datos" : `−${clp(cost)}`}</dd></div><div className="pn-total"><dt>Margen antes de impuestos</dt><dd>{margin === null ? "Sin calcular" : margin < 0 ? `−${clp(-margin)}` : clp(margin)}</dd></div></dl>
               <details className="pn-more" open={cost === null}><summary>{cost === null ? "Completar costos" : "Ver o corregir costos"}</summary>
                 <ActionForm action={saveOrderPrivate.bind(null, o.id)} label="Guardar costos y nota" tone="quiet">
                   <div className="pn-fields">{COSTS.map(([k, t]) => <label key={k} className="pn-field"><span>{t}</span><input name={k} inputMode="numeric" defaultValue={o.costs[k] ?? ""} placeholder="Falta" /></label>)}</div>

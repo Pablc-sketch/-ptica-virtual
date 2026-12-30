@@ -17,6 +17,8 @@ export type Order = {
   id: string; createdAt: string; paidAt: string | null; status: OrderStatus;
   productId: string; variantId: string | null; productName: string; colorName: string | null;
   lens: LensOption | null; needsRx: boolean; quantity: number; unitClp: number; totalClp: number;
+  /** Devuelto de lo cobrado. Ventas y margen siempre lo descuentan. */
+  refundedClp?: number;
   buyerName: string; buyerEmail: string; buyerPhone: string; shipTo: ShipTo; paymentId: string | null;
   carrier: string | null; tracking: string | null; shippedAt: string | null; deliveredAt: string | null;
   costs: OrderCosts; stockResult: StockResult | null; note: string | null;

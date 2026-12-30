@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { getStaff } from "@/lib/admin";
-import { totals } from "@/lib/admin/analytics";
+import { netSale, totals } from "@/lib/admin/analytics";
 import { ageDays, dayKey, rangeFor } from "@/lib/admin/dates";
 import { isSale } from "@/lib/admin/order-status";
 import { stockRows } from "@/lib/admin/stock";
@@ -40,7 +40,7 @@ async function Today() {
           : <Empty title="No hay nada pendiente">Aquí aparecen los pedidos por gestionar, las recetas por revisar y el stock bajo.</Empty>}
       </Panel>
       {boss && <dl className="pn-figs">
-        <div className="pn-fig"><dt>Vendido hoy</dt><dd>{clp(todaySales.reduce((a, o) => a + o.totalClp, 0))}</dd><p>{todaySales.length} {s(todaySales.length, "pedido", "pedidos")}</p></div>
+        <div className="pn-fig"><dt>Vendido hoy</dt><dd>{clp(todaySales.reduce((a, o) => a + netSale(o), 0))}</dd><p>{todaySales.length} {s(todaySales.length, "pedido", "pedidos")}</p></div>
         <div className="pn-fig"><dt>Últimos 30 días</dt><dd>{clp(t.sales)}</dd><p>{t.orders} {s(t.orders, "pedido pagado", "pedidos pagados")}</p></div>
         <div className="pn-fig"><dt>Margen, 30 días</dt><dd>{t.margin === null ? "Sin datos" : clp(t.margin)}</dd><p>{t.uncosted ? `Faltan costos en ${t.uncosted}` : "Antes de impuestos"}</p></div>
         <div className="pn-fig"><dt>Compra promedio</dt><dd>{t.average === null ? "Sin datos" : clp(t.average)}</dd><p><Link href="/admin/analisis" prefetch={false}>Ver análisis</Link></p></div>
