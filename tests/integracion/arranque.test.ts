@@ -14,8 +14,8 @@ import { flushLentia } from "../../src/lib/lentia-store";
 
 const phase = process.env.ENSAYO, FRAME = "10000000-0000-4000-8000-000000000001", COLOR = "20000000-0000-4000-8000-000000000001", TENANT = "0a000000-0000-4000-8000-000000000001", SECRET = "firma-it", mp = new FakeMercadoPago(phase === "abierta" ? 910000001 : undefined);
 let mail = 0;
-const buy = () => storeBackend.create({ key: crypto.randomUUID(), items: [{ productId: FRAME, variantId: COLOR, quantity: 1, lens: { kind: "receta", use: "lejos", treatment: "antirreflejo", prescription: "subir_despues" } }],
-  shippingId: "40000000-0000-4000-8000-000000000001", expectedTotalClp: 42000, contact: { name: "Persona Ficticia", email: `p${mail++}@example.invalid`, phone: "+56911111111", region: "Metropolitana", comuna: "Quilicura", street: "Calle", street_number: "1", unit: null, notes: null } });
+const buy = () => storeBackend.create({ key: crypto.randomUUID(), items: [{ productId: FRAME, variantId: COLOR, quantity: 1, lens: { kind: "receta", use: "lejos", treatment: "antirreflejo" } }],
+  shippingId: "40000000-0000-4000-8000-000000000001", expectedTotalClp: 42000, rx: [{ position: 1, consent_version: "it", source: "escrita", od_sph: -1, od_cyl: null, od_axis: null, od_add: null, oi_sph: -1, oi_cyl: null, oi_axis: null, oi_add: null, pd: null, prism: false }], contact: { name: "Persona Ficticia", email: `p${mail++}@example.invalid`, phone: "+56911111111", region: "Metropolitana", comuna: "Quilicura", street: "Calle", street_number: "1", unit: null, notes: null } });
 const order = async (id: string) => (await sql<Record<string, unknown>[]>(STORE_DB, `select * from public.store_orders where id = '${id}'`))[0];
 const old = (k: string) => sql<{ order_id: string; access_token: string }[]>(STORE_DB, `select order_id, access_token from public.ensayo_compras where k = '${k}'`).then((r) => r[0]);
 const notify = async (id: string) => { const r = await webhook(signedNotice(id, SECRET)); await Promise.all(pendingAfter.splice(0)); return r.status; };

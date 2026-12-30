@@ -4,11 +4,12 @@ import { createPreference, paymentsEnabled } from "@/lib/mercadopago";
 import { reserveInLentia } from "@/lib/lentia-store";
 import { getAvailability } from "./availability";
 import { DEFAULT_EXTRAS, toDbItems } from "./pricing";
-import type { CheckoutBackend, CheckoutError, CheckoutInfo, CheckoutInput, CheckoutResult, OrderView, ShippingRate } from "./types";
+import { DEFAULT_RX_LIMITS } from "./rx";
+import type { CheckoutBackend, CheckoutError, CheckoutInfo, CheckoutInput, CheckoutResult, OrderView, RxLimits, RxState, ShippingRate } from "./types";
 
-const CLOSED: CheckoutInfo = { open: false, pricesConfirmed: false, reservationMinutes: 30, extras: DEFAULT_EXTRAS };
+const CLOSED: CheckoutInfo = { open: false, pricesConfirmed: false, reservationMinutes: 30, extras: DEFAULT_EXTRAS, rxLimits: DEFAULT_RX_LIMITS };
 const secret = () => process.env.PAYMENTS_SECRET ?? "";
-type Opened = { order_id: string; access_token: string; total_clp: number; status: string; needs_lentia: boolean; reserved_until: string };
+type Opened = { order_id: string; access_token: string; total_clp: number; status: string; needs_lentia: boolean; reserved_until: string; rx_state?: RxState };
 
 export function checkoutError(message: string): CheckoutError {
   const total = /total_changed:(\d+)/.exec(message), out = /out_of_stock:(\d+)/.exec(message);
@@ -19,6 +20,10 @@ export function checkoutError(message: string): CheckoutError {
   if (has("too_many_pending")) return { code: "too_many" };
   if (has("shipping_not_available")) return { code: "shipping" };
   if (has("invalid_name", "invalid_email", "invalid_phone", "invalid_address")) return { code: "contact" };
+  if (has("rx_file")) return { code: "rx_file" };
+  if (has("rx_storage")) return { code: "rx_storage" };
+  if (has("rx_pending")) return { code: "rx_pending" };
+  if (has("rx_required", "rx_consent", "invalid_rx")) return { code: "rx" };
   if (has("invalid_items", "invalid_quantity", "product_not_available", "variant_", "lens_", "too_many_units")) return { code: "items" };
   return { code: "unavailable" };
 }
@@ -56,8 +61,8 @@ export const storeBackend: CheckoutBackend = {
     try {
       const { data, error } = await (await createClient()).rpc("store_checkout_info");
       if (error || !data) return CLOSED;
-      const d = data as { open: boolean; prices_confirmed: boolean; reservation_minutes: number; extras: CheckoutInfo["extras"] };
-      return { open: d.open && d.prices_confirmed && paymentsEnabled(), pricesConfirmed: d.prices_confirmed, reservationMinutes: d.reservation_minutes, extras: d.extras };
+      const d = data as { open: boolean; prices_confirmed: boolean; reservation_minutes: number; extras: CheckoutInfo["extras"]; rx_limits: RxLimits };
+      return { open: d.open && d.prices_confirmed && paymentsEnabled(), pricesConfirmed: d.prices_confirmed, reservationMinutes: d.reservation_minutes, extras: d.extras, rxLimits: d.rx_limits };
     } catch { return CLOSED; }
   },
   async rates() {
@@ -68,7 +73,7 @@ export const storeBackend: CheckoutBackend = {
   async create(i: CheckoutInput): Promise<CheckoutResult> {
     if (!paymentsEnabled()) return { ok: false, error: { code: "closed" } };
     const { data, error } = await (await createClient()).rpc("create_checkout_order", {
-      p_secret: secret(), p_key: i.key, p_items: toDbItems(i.items), p_contact: i.contact, p_shipping: i.shippingId, p_expected_total: i.expectedTotalClp,
+      p_secret: secret(), p_key: i.key, p_items: toDbItems(i.items), p_contact: i.contact, p_shipping: i.shippingId, p_expected_total: i.expectedTotalClp, p_rx: i.rx,
     });
     if (error || !data) {
       const e = checkoutError(error?.message ?? "");
@@ -77,7 +82,8 @@ export const storeBackend: CheckoutBackend = {
     }
     const o = data as Opened;
     // El mismo formulario enviado de nuevo cuando ya se resolvió: se muestra el pedido, no se cobra otra vez.
-    if (o.status !== "pending_payment") return { ok: true, orderId: o.order_id, token: o.access_token, payUrl: `/pedido/${o.order_id}?t=${o.access_token}` };
+    // Con la receta por revisar tampoco se abre un cobro.
+    if (o.status !== "pending_payment" || o.rx_state === "por_revisar" || o.rx_state === "otra") return { ok: true, orderId: o.order_id, token: o.access_token, payUrl: `/pedido/${o.order_id}?t=${o.access_token}` };
     return openPayment(o, "Compra en Óptica Global", i.contact.email, true);
   },
   async retry(id, token) {
@@ -91,5 +97,14 @@ export const storeBackend: CheckoutBackend = {
     const { data, error } = await (await createClient()).rpc("get_store_order", { p_order: id, p_token: token });
     if (error) throw new Error("order_unavailable");
     return (data as OrderView | null) ?? null;
+  },
+  async sendRx(id, token, rx) {
+    const { data, error } = await (await createClient()).rpc("submit_order_rx", { p_secret: secret(), p_order: id, p_token: token, p_rx: rx });
+    if (error) console.error("order_rx_failed", error.code);
+    return error ? null : (data as RxState);
+  },
+  async cancel(id, token) {
+    const { data, error } = await (await createClient()).rpc("buyer_cancel_order", { p_order: id, p_token: token });
+    return !error && data === true;
   },
 };

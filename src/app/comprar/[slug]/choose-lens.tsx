@@ -36,7 +36,7 @@ export function ChooseLens({ product: p, extras, floor, stock, initialColor, ini
   const v = looks.find((x) => x.id === color), img = v?.front ?? p.images[0], colorName = v?.name ?? p.color;
   const there = stock[stockKey(p.id, color)] ?? { state: "sin_dato" as const, onHand: null }, out = there.state === "agotado";
   const lens: LensChoice | null = solar ? { kind: "sol" } : need === "pantalla" ? { kind: "sin_aumento", treatment: "filtro-azul" }
-    : need === "lejos" || need === "cerca" ? { kind: "receta", use: need, treatment, prescription: "subir_despues" } : null;
+    : need === "lejos" || need === "cerca" ? { kind: "receta", use: need, treatment } : null;
   const price = lens && unitPrice(p, lens, extras), base = p.pairBasePriceClp ?? 0;
   // El precio de partida ya trae el tratamiento inicial: se muestra lo que suma cada elección.
   const first = base + (solar ? 0 : extras[floor]), more = price == null ? 0 : price - first;

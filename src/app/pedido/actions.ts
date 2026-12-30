@@ -3,7 +3,10 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { getCheckout } from "@/lib/checkout";
+import { reviewDemo } from "@/lib/checkout/demo";
+import { isDemo } from "@/lib/checkout/mode";
 import { isUuid } from "@/lib/checkout/pricing";
+import { readRx } from "@/lib/checkout/rx-form";
 import { createClient } from "@/lib/supabase/server";
 
 const TOKEN = /^[0-9a-f]{20,64}$/;
@@ -14,17 +17,31 @@ export async function payAgain(id: string, token: string) {
   if (!isUuid(id) || !TOKEN.test(token)) redirect("/pedido");
   const r = await getCheckout().retry(id, token);
   if (r.ok) redirect(r.payUrl);
-  redirect(url(id, token, { out_of_stock: "agotado", stock_unknown: "stock", payment: "pago", closed: "cerrado" }[r.error.code as string] ?? "error"));
+  redirect(url(id, token, { out_of_stock: "agotado", stock_unknown: "stock", payment: "pago", closed: "cerrado", rx_pending: "revision" }[r.error.code as string] ?? "error"));
 }
 export async function claimOrder(id: string, token: string) {
   if (!isUuid(id) || !TOKEN.test(token)) redirect("/pedido");
   const { data, error } = await (await createClient()).rpc("claim_store_order", { p_order: id, p_token: token });
   redirect(url(id, token, error || !data ? "error" : "guardado"));
 }
-export async function attachPrescription(id: string, token: string, form: FormData) {
-  const rx = form.get("receta");
-  if (!isUuid(id) || !TOKEN.test(token) || !isUuid(rx)) redirect(url(id, token, "error"));
-  const { error } = await (await createClient()).rpc("attach_order_prescription", { p_order: id, p_prescription: rx });
+/** Otra receta para un pedido que la espera. La graduación viaja una vez y no vuelve a la pantalla. */
+export async function sendOrderRx(id: string, token: string, form: FormData): Promise<{ ok: true } | { ok: false; problem: { key: string; why: "falta" | "archivo" | "permiso" } | null }> {
+  if (!isUuid(id) || !TOKEN.test(token)) return { ok: false, problem: null };
+  const o = await getCheckout().order(id, token);
+  if (!o) return { ok: false, problem: null };
+  const read = await readRx(form, o.items.flatMap((i, n) => (i.kind === "receta" ? [{ key: String(n + 1), position: n + 1 }] : [])));
+  if (!read.ok) return { ok: false, problem: { key: read.key, why: read.why } };
+  const state = await getCheckout().sendRx(id, token, read.rx);
   revalidatePath(`/pedido/${id}`);
-  redirect(url(id, token, error ? "error" : "receta"));
+  return state ? { ok: true } : { ok: false, problem: null };
+}
+export async function cancelOrder(id: string, token: string) {
+  if (!isUuid(id) || !TOKEN.test(token)) redirect("/pedido");
+  redirect(url(id, token, (await getCheckout().cancel(id, token)) ? undefined : "error"));
+}
+/** Botones de la vista de prueba: hacen de administración para recorrer la revisión completa. */
+export async function simulateReview(id: string, token: string, extraClp: number | null) {
+  if (!isDemo() || !isUuid(id) || !TOKEN.test(token) || !(extraClp === null || extraClp === 0 || extraClp === 7000)) return;
+  await reviewDemo(id, token, extraClp);
+  redirect(url(id, token));
 }

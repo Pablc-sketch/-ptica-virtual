@@ -10,7 +10,7 @@ import type { CartItem, LensChoice, OrderView } from "../src/lib/checkout/types"
 
 const A = "10000000-0000-4000-8000-000000000001", B = "10000000-0000-4000-8000-000000000002", RED = "20000000-0000-4000-8000-000000000001";
 const product = (over: Partial<CatalogProduct>): CatalogProduct => ({ id: A, slug: "a", name: "A", sku: null, brand: null, description: null, priceClp: null, pairBasePriceClp: 28000, frameShape: null, material: null, color: null, gender: null, lensWidthMm: null, bridgeMm: null, templeMm: null, images: [{ url: "/a.webp", alt: "A" }], modelUrl: null, use: "optical", variants: [], ...over });
-const rx = (treatment: "basico" | "antirreflejo" | "filtro-azul" = "antirreflejo", use: "lejos" | "cerca" = "lejos"): LensChoice => ({ kind: "receta", use, treatment, prescription: "subir_despues" });
+const rx = (treatment: "basico" | "antirreflejo" | "filtro-azul" = "antirreflejo", use: "lejos" | "cerca" = "lejos"): LensChoice => ({ kind: "receta", use, treatment });
 const item = (over: Partial<CartItem> = {}): CartItem => ({ productId: A, variantId: null, lens: rx(), quantity: 1, ...over });
 
 describe("carrito: lo que se guarda y lo que se lee", () => {
@@ -49,13 +49,20 @@ describe("precio mostrado", () => {
 describe("errores y textos", () => {
   it("traduce lo que responde la base", () => {
     expect(checkoutError("total_changed:42000")).toEqual({ code: "total_changed", totalClp: 42000 }); expect(checkoutError("out_of_stock:2")).toEqual({ code: "out_of_stock", position: 2 }); expect(checkoutError("out_of_stock:0")).toEqual({ code: "out_of_stock", position: null });
+    for (const [m, code] of [["rx_required:1", "rx"], ["invalid_rx", "rx"], ["rx_file", "rx_file"], ["rx_storage", "rx_storage"], ["rx_pending", "rx_pending"]]) expect(checkoutError(m).code).toBe(code);
     expect(checkoutError("checkout_closed").code).toBe("closed"); expect(checkoutError("otra cosa").code).toBe("unavailable");
   });
-  const base = { status: "pending_payment", payment_state: "sin_pago", cancel_reason: null, total: 42000, refunded: 0, shipping_method: "despacho", needs_prescription: true, has_prescription: false } as const;
+  const base = { status: "pending_payment", payment_state: "sin_pago", cancel_reason: null, total: 42000, refunded: 0, shipping_method: "despacho", needs_prescription: true, has_prescription: true, rx_state: "lista", rx_message: null, total_before_rx: null } as const;
   it("solo ofrece pagar cuando no hay un pago en curso ni hecho", () => {
     expect(describeOrder(base).canPay).toBe(true); expect(describeOrder({ ...base, status: "rejected", payment_state: "rechazado" }).canPay).toBe(true);
     expect(describeOrder({ ...base, payment_state: "pendiente" }).canPay).toBe(false);
     for (const status of ["paid", "ordered", "shipped", "delivered"] as const) expect(describeOrder({ ...base, status, payment_state: "aprobado" }).canPay).toBe(false);
+  });
+  it("no ofrece pagar mientras falte la receta y muestra el precio nuevo", () => {
+    for (const rx_state of ["por_revisar", "otra"] as const) expect(describeOrder({ ...base, rx_state })).toMatchObject({ canPay: false, detail: expect.stringContaining("No se cobró nada") });
+    expect(describeOrder({ ...base, rx_state: "otra", rx_message: "Salió borrosa." }).detail).toContain("Salió borrosa.");
+    const c = describeOrder({ ...base, rx_state: "confirmada", total: 49000, total_before_rx: 42000 }); expect(c.canPay).toBe(true); expect(c.detail).toContain("$49.000"); expect(c.detail).toContain("$42.000");
+    expect(describeOrder({ ...base, status: "cancelled", cancel_reason: "comprador" }).detail).toContain("borramos tu receta");
   });
   it("no dice que devolvió dinero que no ha devuelto", () => {
     expect(describeOrder({ ...base, status: "cancelled", payment_state: "aprobado" }).detail).toContain("falta devolverte"); expect(describeOrder({ ...base, status: "cancelled", payment_state: "devuelto", refunded: 42000 }).title).toContain("dinero devuelto");

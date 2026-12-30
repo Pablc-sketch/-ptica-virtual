@@ -4,20 +4,20 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { MAX_PER_LINE, removeFromCart, setCartQuantity, useCart } from "@/lib/cart";
-import type { PricedCart } from "@/lib/checkout/types";
+import type { PricedCart, RxLimits } from "@/lib/checkout/types";
 import { clp } from "@/lib/format";
 import { replaceSelection } from "@/lib/local-store";
 import { TONES, toneFor } from "@/lib/studio";
 import { quoteCart } from "./actions";
 
-export type Quote = { items: string; cart: PricedCart; open: boolean; demo: boolean } | { items: string; failed: true };
+export type Quote = { items: string; cart: PricedCart; open: boolean; demo: boolean; rxLimits: RxLimits } | { items: string; failed: true };
 /** Pide el precio de hoy cada vez que cambia el carrito. Mientras llega, se mantiene lo anterior. */
 export function useQuote() {
   const items = useCart(), json = JSON.stringify(items), [quote, setQuote] = useState<Quote | null>(null), [tries, setTries] = useState(0), last = useRef("");
   useEffect(() => {
     last.current = json;
     if (json === "[]") return;
-    quoteCart(JSON.parse(json)).then((r) => { if (last.current === json) setQuote(r.ok ? { items: json, cart: r.cart, open: r.open, demo: r.demo } : { items: json, failed: true }); })
+    quoteCart(JSON.parse(json)).then((r) => { if (last.current === json) setQuote(r.ok ? { items: json, cart: r.cart, open: r.open, demo: r.demo, rxLimits: r.rxLimits } : { items: json, failed: true }); })
       .catch(() => { if (last.current === json) setQuote({ items: json, failed: true }); });
   }, [json, tries]);
   return { items, quote, fresh: quote?.items === json, retry: () => setTries((n) => n + 1) };

@@ -36,15 +36,21 @@ async function call(path, name, args, form, origin = base) {
 try {
   for (const o of [base, prod]) for (let i = 0; i < 80; i++) { try { await fetch(`${o}/pedido`); break; } catch { await new Promise((r) => setTimeout(r, 150)); } }
   if (!actionId("startCheckout")) throw new Error("no se encontraron las acciones del servidor");
-  const rx = { productId: A, variantId: V, quantity: 2, lens: { kind: "receta", use: "lejos", treatment: "antirreflejo", prescription: "subir_despues" } }, sun = { productId: B, variantId: null, quantity: 1, lens: { kind: "sol" } };
+  const rx = { productId: A, variantId: V, quantity: 2, lens: { kind: "receta", use: "lejos", treatment: "antirreflejo" } }, sun = { productId: B, variantId: null, quantity: 1, lens: { kind: "sol" } };
   const choose = await page("/comprar/prueba-optico?para=lejos"); check((await page("/comprar/prueba-optico")).html.includes("$38.000"), "el precio se ve antes de elegir"); check(choose.status === 200 && choose.html.includes("Agregar al carrito") && choose.html.includes("$38.000"), "elegir cristales muestra el precio");
   check((await page("/comprar/prueba-sol")).html.includes("$28.000"), "lentes de sol muestran su precio");
   for (const p of ["/carrito", "/comprar", "/pedido", "/mi-cuenta"]) check((await page(p)).status === 200, `${p} responde`);
   check((await page("/carrito")).html.includes("Compra de prueba"), "la prueba está rotulada");
   const q = await call("/carrito", "quoteCart", [[rx, sun]]); check(q.data?.ok && q.data.cart.subtotalClp === 104000 && q.data.open, "el servidor calcula el carrito");
   const form = { name: "persona ficticia", email: "persona@example.invalid", phone: "+569 1111 1111", region: "Metropolitana", comuna: "Quilicura", street: "Calle", street_number: "1", shipping: "00000000-0000-4000-8000-0000000000d1", acepto: "on" };
+  const K = [A, V, "receta", "antirreflejo", "lejos"].join("|"), eyes = { source: "escrita", od_sph: -1.25, od_cyl: -0.5, od_axis: 90, od_add: null, oi_sph: -1, oi_cyl: null, oi_axis: null, oi_add: null, pd: null, prism: false };
+  const recipe = (over = {}) => ({ receta: JSON.stringify([{ key: K, from: K, value: { ...eyes, ...over } }]), "receta-acepto": "on" }); Object.assign(form, recipe());
   const go = (over = {}, total = 105000, key = crypto.randomUUID()) => call("/comprar", "startCheckout", [[rx, sun], key, total], { ...form, ...over });
   for (const [f, v] of [["email", "malo"], ["phone", "123"], ["comuna", ""], ["shipping", "otra"], ["acepto", ""]]) check((await go({ [f]: v })).data?.field === f, `pide corregir ${f}`);
+  check((await go({ receta: "[]" })).data?.rx?.why === "falta", "sin receta no se puede pagar");
+  check((await go({ "receta-acepto": "" })).data?.rx?.why === "permiso", "sin autorizar el uso de la receta tampoco");
+  check((await go(recipe({ od_axis: null }))).data?.rx?.why === "falta", "una receta incompleta tampoco");
+  check((await call("/comprar", "startCheckout", [[sun], crypto.randomUUID(), 29000], { ...form, receta: "", "receta-acepto": "" })).data?.ok, "los lentes de sol no piden receta");
   check((await go({}, 1)).data?.error?.totalClp === 105000, "un total alterado no pasa y muestra el correcto");
   const key = crypto.randomUUID(), one = await go({}, 105000, key), two = await go({}, 105000, key);
   check(one.data?.ok && one.data.orderId === two.data?.orderId, "enviar dos veces da el mismo pedido");
@@ -60,6 +66,23 @@ try {
   await pay("approved"); const paid = await page(order); check(paid.html.includes("Pago recibido") && !paid.html.includes("Pagar $"), "aprobado");
   await pay("rejected"); check((await page(order)).html.includes("Pago recibido"), "un rechazo posterior no lo revierte");
   const old = await page(`/comprar/estado?pedido=${orderId}&t=${token}`); check(old.location?.includes(`/pedido/${orderId}`) || old.html.includes(`/pedido/${orderId}`), "el enlace antiguo lleva al pedido");
+  // Una graduación que no cabe: por revisar, sin cobro, hasta confirmar el precio.
+  const high = (await go(recipe({ od_sph: -6.25 }))).data, wait = `/pedido/${high.orderId}?t=${high.token}`, review = (x) => call(wait, "simulateReview", [high.orderId, high.token, x]);
+  check(high.ok && high.payUrl === wait, "una graduación alta va al pedido, no al pago");
+  const held = await page(wait); check(held.html.includes("Estamos revisando tu receta") && !held.html.includes("Pagar $"), "por revisar no ofrece pagar");
+  check(!held.html.includes("6.25") && !held.html.includes("6,25"), "la página del pedido no muestra la graduación");
+  check(!Buffer.from(cookie.split("=").slice(1).join("="), "base64url").toString().includes("6.25"), "ni queda en la cookie de la prueba");
+  await call(wait, "payAgain", [high.orderId, high.token]); check(!(await page(wait)).html.includes("Pago recibido") && (await page(wait)).html.includes("Estamos revisando"), "pedir el pago a mano no salta la revisión");
+  await review(null); check((await page(wait)).html.includes("Necesitamos otra receta") && (await page(wait)).html.includes("Enviar receta"), "si no se lee, pide otra");
+  const again = { receta: JSON.stringify([{ key: "1", from: "1", value: { ...eyes, od_sph: -5 } }]), "receta-acepto": "on" };
+  const sent = await fetch(base + wait, (() => { const b = new FormData(); for (const [k, v] of Object.entries(again)) b.append(`_1_${k}`, v); b.append("0", JSON.stringify([high.orderId, high.token, "$K1"])); return { method: "POST", headers: { "Next-Action": actionId("sendOrderRx"), cookie, Origin: base }, body: b }; })());
+  for (const c of sent.headers.getSetCookie()) cookie = c.split(";")[0];
+  check((await page(wait)).html.includes("Estamos revisando"), "la nueva vuelve a revisión");
+  await review(7000); const priced = await page(wait); check(priced.html.includes("Pagar $112.000") && priced.html.includes("$105.000"), "con el precio confirmado muestra el nuevo, el anterior y deja pagar");
+  const photo = async (f) => { const b = new FormData(); for (const [k, v] of Object.entries({ ...form, receta: JSON.stringify([{ key: K, from: K, value: { source: "foto" } }]) })) b.append(`_1_${k}`, v); b.append(`_1_receta-archivo:${K}`, f); b.append("0", JSON.stringify(["$K1", [rx, sun], crypto.randomUUID(), 105000]));
+    const t = await (await fetch(base + "/comprar", { method: "POST", headers: { "Next-Action": actionId("startCheckout"), cookie: "", Origin: base }, body: b })).text(), l = t.split("\n").filter((x) => /^1:/.test(x)).at(-1); return l?.startsWith("1:{") ? JSON.parse(l.slice(2)) : null; };
+  check((await photo(new File([Uint8Array.from([0xff, 0xd8, 0xff, 0xe0]), new Uint8Array(2.5e6)], "r.jpg")))?.payUrl?.startsWith("/pedido/"), "una foto de 2,5 MB llega y queda por revisar");
+  check((await photo(new File(["<html>"], "r.jpg", { type: "image/jpeg" })))?.rx?.why === "archivo", "un archivo disfrazado de foto no entra");
   cookie = "";
   check(!(await page("/carrito", prod)).html.includes("Compra de prueba"), "producción: sin modo de prueba");
   check((await call("/carrito", "quoteCart", [[rx]], null, prod)).data?.open === false, "producción sin configurar: cobro cerrado");

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { moveOrder, refundPayment, saveOrderPrivate } from "@/app/admin/panel-actions";
+import { askRx, confirmRx, moveOrder, refundPayment, saveOrderPrivate } from "@/app/admin/panel-actions";
 import { ActionForm } from "@/components/admin/action-form";
 import { code, Loading, PageHead, Panel, Status } from "@/components/admin/ui";
 import { getStaff } from "@/lib/admin";
@@ -11,6 +11,7 @@ import { dateTime } from "@/lib/admin/dates";
 import { allowedMoves, CARRIERS, isCorrection, moveLabel, needsNote, staffMoves, STATUS_LABEL, type OrderStatus } from "@/lib/admin/order-status";
 import type { Order } from "@/lib/admin/types";
 import { REFUND_LABEL, refundable, type OrderMoney } from "@/lib/admin/refunds";
+import { power, RX_LOG_LABEL, RX_REASON_ADMIN, RX_STATE_LABEL, waitsRx, type OrderRx } from "@/lib/admin/order-rx";
 import { clp } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Pedido" };
@@ -48,23 +49,57 @@ function Money({ o, m, demo }: { o: Order; m: OrderMoney; demo: boolean }) {
   );
 }
 
-async function Detail({ params }: { params: PageProps<"/admin/pedidos/[id]">["params"] }) {
-  const { id } = await params;
+/** La receta se abre a propósito: cada vez queda anotado quién la vio. */
+function Recipe({ o, rx }: { o: Order; rx: OrderRx }) {
+  const wait = waitsRx(o);
+  return (
+    <Panel id="receta" title="Receta" note={RX_STATE_LABEL[rx.state]}>
+      {rx.message && <p className="pn-soft">Se le pidió: {rx.message}</p>}
+      {rx.items.map((i) => (
+        <div key={i.id} className="pn-rx">
+          <p><strong>{i.quantity > 1 ? `${i.quantity} × ` : ""}{i.name}</strong>{i.color ? `, ${i.color.toLowerCase()}` : ""}. {lensLabel(i.lens)}, para {i.use}.</p>
+          {i.source === "escrita" && <table><thead><tr><th>Ojo</th><th className="num">Esfera</th><th className="num">Cilindro</th><th className="num">Eje</th>{i.use === "cerca" && <th className="num">Adición</th>}</tr></thead>
+            <tbody>{([["Derecho", i.od], ["Izquierdo", i.oi]] as const).map(([n, e]) => <tr key={n}><td>{n}</td><td className="num">{power(e.sph)}</td><td className="num">{power(e.cyl) || "No"}</td><td className="num">{e.cyl ? `${e.axis}°` : "No"}</td>{i.use === "cerca" && <td className="num">{power(e.add) || "Falta"}</td>}</tr>)}</tbody></table>}
+          {i.source === "escrita" && <p className="pn-small pn-soft">Distancia pupilar: {i.pd ? `${i.pd} mm` : "no la puso"}.{i.prism ? " Indica prisma." : ""} La escribió quien compra: compárala con el papel antes de fabricar.</p>}
+          {i.hasFile && <p><a className="pn-btn pn-btn-quiet" href={`/api/admin/pedidos/receta/${i.id}`} target="_blank" rel="noopener noreferrer">Abrir la foto</a></p>}
+          {i.source === "cuenta" && <p>{i.prescriptionId ? <Link href="/admin/recetas">Ver la receta de su cuenta</Link> : "Borró esa receta de su cuenta. Pídele otra."}</p>}
+          {!i.source && <p className="pn-soft">La receta no está guardada.</p>}
+          {i.reason && wait && <p className="pn-small">{RX_REASON_ADMIN[i.reason]}</p>}
+        </div>))}
+      {wait && <>
+        <ActionForm action={confirmRx.bind(null, o.id, o.totalClp)} label={o.paidAt ? "Dar por revisada" : "Confirmar precio"}>
+          {!o.paidAt && <div className="pn-fields">{rx.items.map((i) => <label key={i.id} className="pn-field"><span>Precio del par{rx.items.length > 1 ? ` ${i.name}` : ""}, con marco</span><input name={`precio:${i.id}`} inputMode="numeric" defaultValue={i.unitClp} required /><small>Publicado: {clp(i.unitClp)}</small></label>)}</div>}
+          <label className="pn-check"><input type="checkbox" name="confirm" required />Revisé la receta{o.paidAt ? "" : " y este es el precio final. Recién ahora podrá pagar"}</label>
+        </ActionForm>
+        <details className="pn-more"><summary>No se lee o falta un dato</summary><ActionForm action={askRx.bind(null, o.id)} label="Pedir otra" tone="quiet">
+          <label className="pn-field"><span>Qué le falta</span><input name="message" required minLength={5} maxLength={200} /><small>Lo lee quien compró. No escribas la graduación. La receta actual se borra.</small></label></ActionForm></details>
+        <p className="pn-small pn-soft">La tienda no manda avisos sola: escríbele por WhatsApp para que vuelva a su pedido.</p>
+      </>}
+      {rx.log.length > 0 && <details className="pn-more"><summary>Quién la ha visto</summary><ol className="pn-log">{rx.log.map((l, n) => <li key={n}>{RX_LOG_LABEL[l.action] ?? l.action}<small>{dateTime(l.at)}{l.who ? `, ${l.who}` : ""}</small></li>)}</ol></details>}
+    </Panel>
+  );
+}
+
+async function Detail({ params, searchParams }: Pick<PageProps<"/admin/pedidos/[id]">, "params" | "searchParams">) {
+  const { id } = await params, open = (await searchParams).receta === "1";
   const admin = await getStaff(), boss = admin.role === "admin";
   const d = UUID.test(id) ? await admin.order(id) : null;
   if (!d) notFound();
-  const { order: o, events, supplier } = d, moves = boss ? allowedMoves(o.status) : staffMoves(o.status), money = boss && o.paidAt ? await admin.money(o.id) : null, margin = orderMargin(o), cost = totalCost(o.costs), s = o.shipTo;
+  const { order: o, events, supplier } = d, moves = boss ? allowedMoves(o.status) : staffMoves(o.status), money = boss && o.paidAt ? await admin.money(o.id) : null, rx = boss && open && o.needsRx ? await admin.orderRx(o.id) : null, margin = orderMargin(o), cost = totalCost(o.costs), s = o.shipTo;
   const first = moves.find((m) => m !== "cancelled" && m !== "paid" && !isCorrection(o.status, m)), rest = moves.filter((m) => m !== first);
   const phone = o.buyerPhone.replace(/\D/g, "");
   return (
     <>
       <PageHead title={`Pedido ${code(o.id)}`} note={<>{o.quantity > 1 ? `${o.quantity} × ` : ""}{o.productName}{o.colorName ? `, ${o.colorName.toLowerCase()}` : ""}. {lensLabel(o.lens)}. {dateTime(o.createdAt)}</>}><Status s={o.status} /></PageHead>
       {o.stockResult === "faltante" && <p className="pn-callout pn-stop">Se pagó sin unidades suficientes en stock. Hay que pedir el marco antes de comprometer una fecha.</p>}
-      {o.needsRx && (o.status === "paid" || o.status === "ordered") && <p className="pn-callout">Lleva cristales con receta. {boss ? <Link href="/admin/recetas">Revisa la receta</Link> : "Un administrador debe revisar la receta"} antes de fabricar.</p>}
+      {waitsRx(o) && !rx && <p className="pn-callout">{o.paidAt ? "Está pagado y" : "No se ha cobrado:"} falta revisar su receta{o.paidAt ? "" : " y confirmar el precio"}. {boss ? <Link href={`/admin/pedidos/${o.id}?receta=1#receta`}>Abrir la receta</Link> : "Lo hace un administrador."}</p>}
+      {o.rxState === "otra" && o.status !== "cancelled" && <p className="pn-callout">Se le pidió otra receta y todavía no la manda.</p>}
+      {o.needsRx && !waitsRx(o) && o.rxState !== "otra" && !rx && (o.status === "paid" || o.status === "ordered") && <p className="pn-callout">Lleva cristales con receta. {boss ? <Link href={`/admin/pedidos/${o.id}?receta=1#receta`}>Revisa la receta</Link> : "Un administrador debe revisar la receta"} antes de fabricar.</p>}
       <div className="pn-two">
         <div>
+          {rx && <Recipe o={o} rx={rx} />}
           <Panel id="sigue" title="Qué sigue">
-            {first ? <Move o={o} to={first} main /> : !rest.length ? <p className="pn-soft">Este pedido está cerrado.</p> : <p className="pn-soft">{o.status === "delivered" ? "El pedido ya se entregó." : "Mercado Pago avisa solo cuando entra el pago."}</p>}
+            {first ? <Move o={o} to={first} main /> : !rest.length ? <p className="pn-soft">Este pedido está cerrado.</p> : <p className="pn-soft">{o.status === "delivered" ? "El pedido ya se entregó." : waitsRx(o) ? "Revisa la receta y confirma el precio. Después podrá pagar." : "Mercado Pago avisa solo cuando entra el pago."}</p>}
             {rest.length > 0 && <details className="pn-more"><summary>Otros cambios</summary><div className="pn-moves">{rest.map((m) => <Move key={m} o={o} to={m} main={false} />)}</div></details>}
           </Panel>
           {boss && <Panel id="plata" title="Lo que deja este pedido" note="Costos en pesos, tal como los pagas. Se copian al momento del pago; aquí los corriges si algo salió distinto.">
@@ -99,6 +134,6 @@ async function Detail({ params }: { params: PageProps<"/admin/pedidos/[id]">["pa
     </>
   );
 }
-export default function PedidoPage({ params }: PageProps<"/admin/pedidos/[id]">) {
-  return <><p className="pn-back"><Link href="/admin/pedidos">Volver a pedidos</Link></p><Suspense fallback={<Loading />}><Detail params={params} /></Suspense></>;
+export default function PedidoPage({ params, searchParams }: PageProps<"/admin/pedidos/[id]">) {
+  return <><p className="pn-back"><Link href="/admin/pedidos">Volver a pedidos</Link></p><Suspense fallback={<Loading />}><Detail params={params} searchParams={searchParams} /></Suspense></>;
 }

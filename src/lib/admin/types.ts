@@ -4,6 +4,7 @@ import type { EventCount } from "./funnel";
 import type { Member, Role } from "./roles";
 import type { OrderStatus } from "./order-status";
 import type { OrderMoney } from "./refunds";
+import type { OrderRx, RxState } from "./order-rx";
 import type { FrameModel } from "@/lib/model3d/frame-model";
 import type { FrameSheet } from "@/lib/model3d/glb-tools";
 import type { ModelJobStatus, ModelOptions } from "./model-options";
@@ -16,7 +17,7 @@ export type ShipTo = { recipient?: string; phone?: string; region?: string; comu
 export type Order = {
   id: string; createdAt: string; paidAt: string | null; status: OrderStatus;
   productId: string; variantId: string | null; productName: string; colorName: string | null;
-  lens: LensOption | null; needsRx: boolean; quantity: number; unitClp: number; totalClp: number;
+  lens: LensOption | null; needsRx: boolean; rxState?: RxState; quantity: number; unitClp: number; totalClp: number;
   /** Devuelto de lo cobrado. Ventas y margen siempre lo descuentan. */
   refundedClp?: number;
   buyerName: string; buyerEmail: string; buyerPhone: string; shipTo: ShipTo; paymentId: string | null;
@@ -78,6 +79,12 @@ export interface AdminData {
   events(from: string, to: string): Promise<EventCount[]>;
   /** Pagos y devoluciones de un pedido. Solo administración. */
   money(orderId: string): Promise<OrderMoney>;
+  /** Receta de un pedido. Solo administración, y cada lectura queda anotada. */
+  orderRx(orderId: string): Promise<OrderRx | null>;
+  orderRxFile(itemId: string): Promise<{ mime: string; bytes: Uint8Array } | null>;
+  /** Confirma el precio de cada par con la receta a la vista. Recién ahí se puede pagar. */
+  confirmRx(i: { orderId: string; expectedTotalClp: number; prices: Record<string, number> }): Promise<Result>;
+  askRx(orderId: string, message: string): Promise<Result>;
   refund(i: { id: string; orderId: string; paymentId: string; amountClp: number; reason: string }): Promise<Result>;
   orders(sinceIso?: string): Promise<Order[]>;
   order(id: string): Promise<OrderDetail | null>;

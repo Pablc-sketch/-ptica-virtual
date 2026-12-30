@@ -169,7 +169,7 @@ async function Account({ userId, email, query }: { userId: string; email: string
 // Consulta aparte: si las compras no cargan, las recetas y direcciones siguen disponibles.
 async function Orders({ userId }: { userId: string }) {
   const { data, error } = await (await createClient()).from("store_orders")
-    .select("id, access_token, status, payment_state, cancel_reason, total_clp, refunded_clp, shipping_method, needs_prescription, prescription_id, product_name, created_at")
+    .select("id, access_token, status, payment_state, cancel_reason, total_clp, refunded_clp, shipping_method, needs_prescription, rx_state, rx_message, total_before_rx_clp, product_name, created_at")
     .eq("user_id", userId).order("created_at", { ascending: false }).limit(30);
   if (error) return error.code === "42703" ? null : <p role="alert" className="mb-10 text-sm">No pudimos cargar tus pedidos. Recarga la página para intentarlo de nuevo.</p>;
   if (!data?.length) return null;
@@ -179,7 +179,7 @@ async function Orders({ userId }: { userId: string }) {
       <ul className="divide-y divide-line border-y border-line">
         {data.map((o) => (
           <li key={o.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
-            <span><strong>{o.product_name}</strong> · {clp(o.total_clp)}<span className="block text-sm text-muted">{describeOrder({ ...o, total: o.total_clp, refunded: o.refunded_clp, has_prescription: !!o.prescription_id }).title} · {new Date(o.created_at).toLocaleDateString("es-CL", { timeZone: "America/Santiago" })}</span></span>
+            <span><strong>{o.product_name}</strong> · {clp(o.total_clp)}<span className="block text-sm text-muted">{describeOrder({ ...o, total: o.total_clp, refunded: o.refunded_clp, has_prescription: true, total_before_rx: o.total_before_rx_clp }).title} · {new Date(o.created_at).toLocaleDateString("es-CL", { timeZone: "America/Santiago" })}</span></span>
             <Link className="btn btn-ghost" href={`/pedido/${o.id}?t=${o.access_token}`}>Ver pedido</Link>
           </li>
         ))}

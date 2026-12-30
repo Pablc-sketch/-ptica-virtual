@@ -955,7 +955,7 @@ create or replace function public.get_store_order(p_order uuid, p_token text)
 returns jsonb language sql stable security definer set search_path = '' as $$
   select jsonb_build_object('id', o.id, 'status', o.status, 'payment_state', o.payment_state, 'cancel_reason', o.cancel_reason, 'total', o.total_clp, 'subtotal', coalesce(o.subtotal_clp, o.total_clp),
     'shipping', o.shipping_clp, 'shipping_method', o.shipping_method, 'shipping_label', o.shipping_label, 'refunded', o.refunded_clp, 'created_at', o.created_at, 'paid_at', o.paid_at,
-    'shipped_at', o.shipped_at, 'delivered_at', o.delivered_at, 'carrier', o.carrier, 'tracking', o.tracking_code, 'needs_prescription', o.needs_prescription, 'has_prescription', o.needs_prescription and not private.rx_missing(o.id), 'rx_state', o.rx_state, 'rx_message', o.rx_message, 'total_before_rx', o.total_before_rx_clp, 'open_until', o.open_until,
+    'shipped_at', o.shipped_at, 'delivered_at', o.delivered_at, 'carrier', o.carrier, 'tracking', o.tracking_code, 'needs_prescription', o.needs_prescription, 'has_prescription', exists (select 1 from private.order_rx x where x.order_id = o.id) and not private.rx_missing(o.id), 'rx_state', o.rx_state, 'rx_message', o.rx_message, 'total_before_rx', o.total_before_rx_clp, 'open_until', o.open_until,
     'reserved_until', o.reserved_until, 'claimed', o.user_id is not null,
     'items', (select coalesce(jsonb_agg(jsonb_build_object('name', i.product_name, 'color', i.color_name, 'kind', i.kind, 'lens', i.lens_option, 'use', i.rx_use, 'quantity', i.quantity, 'unit_price', i.unit_price_clp, 'line_total', i.line_total_clp) order by i.position), '[]'::jsonb)
       from public.store_order_items i where i.order_id = o.id))
