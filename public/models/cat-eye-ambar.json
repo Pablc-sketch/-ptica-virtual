@@ -67,7 +67,8 @@
  "stills": [
   "/models/cat-eye-ambar/tres-cuartos.webp",
   "/models/cat-eye-ambar/frente.webp",
-  "/models/cat-eye-ambar/lado.webp"
+  "/models/cat-eye-ambar/lado.webp",
+  "/models/cat-eye-ambar/a-ras-de-mesa.webp"
  ],
  "spin": {
   "path": "/models/cat-eye-ambar/giro-{n}.webp",

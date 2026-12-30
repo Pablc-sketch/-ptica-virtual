@@ -136,6 +136,11 @@ export async function refundPayment(orderId: string, paymentId: string, f: FormD
   return saved(await admin.refund({ id, orderId, paymentId, amountClp: amount, reason }));
 }
 
+// ---------- Cuadre y avisos ----------
+const row = (id: unknown): id is number => Number.isSafeInteger(id) && (id as number) > 0;
+export async function resolveAlert(id: number): Promise<Result> { const admin = await getAdmin(); return row(id) ? saved(await admin.resolveAlert(id)) : { error: "Ese aviso no existe." }; }
+export async function retryLentia(id: number): Promise<Result> { const admin = await getAdmin(); return row(id) ? saved(await admin.retryLentia(id)) : { error: "Ese envío no existe." }; }
+
 // ---------- Receta de un pedido ----------
 export async function confirmRx(orderId: string, expectedTotalClp: number, f: FormData): Promise<Result> {
   const admin = await getAdmin(), prices: Record<string, number> = {};

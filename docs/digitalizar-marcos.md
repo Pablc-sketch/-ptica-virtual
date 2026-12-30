@@ -27,9 +27,19 @@ Necesita Python 3.13 y las bibliotecas de `scripts/blender/requirements.txt`. No
 cd scripts/blender
 python exportar.py cat-eye-ambar          # archivo 3D liviano y su ficha .json
 python render.py cat-eye-ambar tresc,frente,lado a   # imágenes en alta
+python render.py cat-eye-ambar bajo a          # a ras de mesa, para fondos
+python render.py cat-eye-ambar sombra a        # su sombra, en capa aparte
 python render.py cat-eye-ambar giro m 36  # giro completo
 ```
 Cada marco tiene su receta en `scripts/blender/marcos/<marco>.json`: foto, medidas, espesor, color, varillas y la lista de lo supuesto.
+
+Hay dos formas de hacerlo:
+- **Pasta con foto recortada** (Riviera, Brera): el contorno sale solo de la foto. Lo arman `contorno.py`, `forma.py` y `estudio.py`.
+- **Metal, mixtos o fotos sin recortar** (Manhattan, Riva, Perla): el contorno de una mitad se calca con puntos sobre la foto (`trazo` en la receta) y `piezas.py` arma aro, ceja, puente, plaquetas y varillas. Un marco nuevo de este tipo pide calcar los puntos y revisar varias vueltas contra la foto.
+
+`publicar.py` junta las imágenes y el archivo 3D, y los deja en `public/models`. Las tomas son diagonal, frente, lado, a ras de mesa (cámara 15 grados sobre la mesa, para montar el marco en un fondo) y un giro de 36. Para montarlo, pon `mesa-sombra.webp` al 75 % bajo `mesa-marco.webp`: tienen el mismo encuadre.
+
+Si el marco lleva un adorno que recuerda a otra marca, no se modela: Sicilia tiene una cabeza de serpiente en la bisagra, que se ve en su foto por atrás.
 
 ## Dónde corre y qué cuesta
 Vercel no puede correr Blender: es muy pesado para ese servicio. Se corre en un computador o en una tarea de GitHub, y el resultado se sube al panel en Motor 3D. En un equipo de 4 núcleos sin tarjeta de video, el archivo 3D toma menos de un minuto, cada imagen en alta unos 6 minutos y el giro de 36 imágenes cerca de una hora. No hay pago por modelo.

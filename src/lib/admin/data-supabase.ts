@@ -9,8 +9,9 @@ import { GLB_MAX_BYTES, inspectGlb } from "./glb";
 import { type FrameSheet, readGlb, WIDTH_TOLERANCE, widthGap } from "@/lib/model3d/glb-tools";
 import { createTask, downloadGlb, getBalance, getTask, meshyConnected } from "./meshy";
 import { estimateCredits, parseOptions, type ModelJobStatus } from "./model-options";
-import { dayKey } from "./dates";
+import { addDays, dayKey } from "./dates";
 import { refundOrder } from "./refund-bridge";
+import type { Alert, AlertKind, Cash, CashRow, LentiaJob, LentiaStatus } from "./reconcile";
 import { REFUND_ERROR, type Refund } from "./refunds";
 import type { AdminData, LensOption, ModelJob, ModelLicense, ModelOrigin, MovementKind, Order, OrderCosts, OrderEvent, Product, Result, Settings, StockResult } from "./types";
 import type { OrderStatus } from "./order-status";
@@ -107,6 +108,40 @@ export async function supabaseData(): Promise<AdminData> {
       const r = await refundOrder(i);
       return r.ok ? { ok: r.status === "aprobada" ? "Dinero devuelto" : "Devolución enviada a Mercado Pago" } : { error: REFUND_ERROR[r.reason] };
     },
+    async cash(from, to) {
+      const none: Cash = { ready: false, rows: [], alerts: [], queue: [] };
+      if (role !== "admin") return none;
+      const rows: CashRow[] = [];
+      // Un día de margen a cada lado: la base guarda la hora universal y el período se corta con la hora de Chile.
+      const since = `${addDays(from, -1)}T00:00:00Z`, until = `${addDays(to, 2)}T00:00:00Z`;
+      type View = { order_id: string; paid_at: string; status: OrderStatus; total_clp: number; iva_included_clp: number; charged_clp: number; refunded_clp: number; fee_clp: number | null; net_clp: number | null; lentia_status: LentiaStatus | null; lentia_folio: string | null };
+      for (let at = 0; ; at += PAGE) {
+        const q = await db.from("store_reconciliation").select("order_id, paid_at, status, total_clp, iva_included_clp, charged_clp, refunded_clp, fee_clp, net_clp, lentia_status, lentia_folio").gte("paid_at", since).lt("paid_at", until).order("paid_at", { ascending: false }).order("order_id").range(at, at + PAGE - 1).overrideTypes<View[], { merge: false }>();
+        if (isMissingMigration(q.error?.code)) return none;
+        const page = must(q), said = new Map<string, number>();
+        for (let i = 0; i < page.length; i += 100) for (const o of must(await db.from("store_orders").select("id, refunded_clp").in("id", page.slice(i, i + 100).map((r) => r.order_id)))) said.set(o.id, o.refunded_clp ?? 0);
+        for (const r of page) { const day = dayKey(r.paid_at); if (day >= from && day <= to) rows.push({ orderId: r.order_id, paidAt: r.paid_at, status: r.status, totalClp: r.total_clp, ivaClp: r.iva_included_clp, chargedClp: r.charged_clp, refundedClp: r.refunded_clp, feeClp: r.fee_clp, netClp: r.net_clp, orderRefundedClp: said.get(r.order_id) ?? 0, lentia: r.lentia_status, folio: r.lentia_folio }); }
+        if (page.length < PAGE) break;
+      }
+      const cols = "id, order_id, kind, detail, created_at, resolved_at, resolved_by";
+      const [open, closed, queue, names] = await Promise.all([
+        db.from("store_alerts").select(cols).is("resolved_at", null).order("id").limit(500), db.from("store_alerts").select(cols).not("resolved_at", "is", null).order("resolved_at", { ascending: false }).limit(20),
+        db.from("lentia_outbox").select("id, order_id, kind, status, attempts, last_error, next_attempt_at").neq("status", "hecho").order("id").limit(200), staff(),
+      ]);
+      return {
+        ready: true, rows,
+        alerts: [...must(open), ...must(closed)].map((a): Alert => ({ id: a.id, orderId: a.order_id, kind: a.kind as AlertKind, detail: a.detail, at: a.created_at, resolvedAt: a.resolved_at, resolvedBy: names.get(a.resolved_by) ?? null })),
+        queue: must(queue).map((j): LentiaJob => ({ id: j.id, orderId: j.order_id, kind: j.kind, status: j.status, attempts: j.attempts, error: j.last_error, nextAt: j.next_attempt_at })),
+      };
+    },
+    async openAlerts() {
+      if (role !== "admin") return 0;
+      const { count, error } = await db.from("store_alerts").select("id", { count: "exact", head: true }).is("resolved_at", null);
+      if (error) { if (!isMissingMigration(error.code) && error.code) throw new Error(`admin_read_failed:${error.code}`); return 0; } // sin la migración de pagos no hay avisos que contar
+      return count ?? 0;
+    },
+    async resolveAlert(id) { const { error } = await db.rpc("admin_resolve_alert", { p_alert: id }); return done(error, "Aviso cerrado"); },
+    async retryLentia(id) { const { error } = await db.rpc("admin_retry_lentia", { p_id: id }); return done(error, "Se enviará otra vez a Lentia"); },
     async content() {
       const rows = must(await db.from("site_content").select("id, status, body, created_by, created_at, updated_at, published_at").order("id", { ascending: false }).limit(30));
       const names = await staff();

@@ -2,6 +2,8 @@ import { cookies } from "next/headers";
 import { apply, buildState, decodeActions, DEMO_COOKIE, demoGenerator, encodeActions, type DemoAction, type DemoState } from "./demo-state";
 import { contentDiff, type SiteContent } from "./content";
 import { CONTENT_COOKIE, contentState, demoAudit, demoEvents, readSaved, writeSaved } from "./demo-content";
+import { dayKey } from "./dates";
+import { demoCash } from "./demo-cash";
 import { friendly } from "./errors";
 import { refundable } from "./refunds";
 import { ROLE_LABEL, type Member, type Role } from "./roles";
@@ -67,6 +69,10 @@ export async function demoData(): Promise<AdminData> {
       if (!o?.paidAt || o.paymentId !== i.paymentId || i.amountClp > refundable({ id: i.paymentId, amountClp: o.totalClp, refundedClp: 0 }, s.refunds)) return { error: friendly(new Error("refund_too_high")) };
       return run({ a: "refund", id: i.id, o: i.orderId, m: i.amountClp, r: i.reason, t: now.getTime() }, "Devolución de prueba registrada");
     },
+    cash: async (from, to) => { const c = demoCash(s); return copy({ ...c, rows: c.rows.filter((r) => { const d = dayKey(r.paidAt); return d >= from && d <= to; }) }); },
+    openAlerts: async () => demoCash(s).alerts.filter((a) => !a.resolvedAt).length,
+    resolveAlert: async (id) => run({ a: "alert", id, t: now.getTime() }, "Aviso cerrado"),
+    retryLentia: async (id) => run({ a: "retry", id }, "Se enviará otra vez a Lentia"),
     orders: async (since) => copy(s.orders.filter((o) => !since || o.createdAt >= since || (o.paidAt ?? "") >= since)),
     order: async (id) => { const o = s.orders.find((x) => x.id === id); return o ? copy({ order: o, events: s.events.get(id) ?? [], supplier: { supplierCode: "CODIGO-EJEMPLO", colorCode: "C1", confirmed: true } }) : null; },
     products: async () => copy(s.products),

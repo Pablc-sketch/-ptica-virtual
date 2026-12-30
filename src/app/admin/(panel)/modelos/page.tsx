@@ -22,7 +22,7 @@ async function Models() {
       </dl>
       <Panel id="trabajos" title="Modelos" note="Cada modelo pasa por tu revisión. Hasta que lo apruebas, solo se ve aquí." end={<Link className="pn-btn" href="/admin/modelos/nuevo">Crear modelo</Link>}>
         {jobs.length ? <div className="pn-jobs">{[...jobs].sort((a, b) => need(a.status) - need(b.status)).map((j) => { const p = by.get(j.productId), tone = j.status === "aprobado" ? "good" : j.status === "fallido" || j.status === "incierto" ? "bad" : j.status === "revision" || j.status === "borrador" ? "act" : j.status === "rechazado" ? "idle" : "go"; return (
-          <Link key={j.id} href={`/admin/modelos/${j.id}`} className="pn-job"><Thumb big src={p?.image ?? null} /><strong>{p?.name ?? "Marco retirado"}</strong><span className={`pn-status pn-${tone}`}>{JOB_LABEL[j.status]}</span><span className="pn-soft pn-small">{j.origin === "blender" ? "Hecho en Blender" : j.origin === "fotos" ? "Desde fotos" : "Archivo subido"}, {dateTime(j.createdAt)}</span></Link>); })}</div>
+          <Link key={j.id} href={`/admin/modelos/${j.id}`} className="pn-job"><Thumb big src={j.frame?.posterUrl ?? p?.image ?? null} /><strong>{p?.name ?? "Marco retirado"}</strong><span className={`pn-status pn-${tone}`}>{JOB_LABEL[j.status]}</span><span className="pn-soft pn-small">{j.origin === "blender" ? "Hecho en Blender" : j.origin === "fotos" ? "Desde fotos" : "Archivo subido"}, {dateTime(j.createdAt)}</span></Link>); })}</div>
           : <Empty title="Todavía no hay modelos">Parte con un solo marco: tres fotos bastan para ver si el resultado te sirve.</Empty>}
       </Panel>
     </>

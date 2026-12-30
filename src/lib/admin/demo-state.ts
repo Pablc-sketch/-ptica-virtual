@@ -2,6 +2,7 @@ import { dayKey } from "./dates";
 import { canMove, needsNote, type OrderStatus } from "./order-status";
 import { estimateCredits, type ModelOptions } from "./model-options";
 import type { Refund } from "./refunds";
+import { demoCash } from "./demo-cash";
 import * as seed from "./demo-seed";
 import type { OrderRx } from "./order-rx";
 import type { Generator, ModelJob, ModelLicense, Movement, Order, OrderCosts, OrderEvent, Product, Settings, StockItem } from "./types";
@@ -17,6 +18,8 @@ export type DemoAction =
   | { a: "price"; p: string; price: number | null; cost: number | null }
   | { a: "job"; id: string; p: string; n: number; o: ModelOptions; l: ModelLicense; f?: 1; b?: 1; z?: number; t: number }
   | { a: "refund"; id: string; o: string; m: number; r: string; t: number }
+  | { a: "alert"; id: number; t: number }
+  | { a: "retry"; id: number }
   | { a: "rx"; id: string; p?: number; m?: string; t: number }
   | { a: "send"; id: string; t: number }
   | { a: "review"; id: string; ok: boolean };
@@ -42,6 +45,8 @@ export function decodeActions(raw: string | undefined): DemoAction[] {
 
 export type DemoState = {
   orders: Order[]; events: Map<string, OrderEvent[]>; products: Product[]; stock: StockItem[]; movements: Movement[]; settings: Settings; jobs: ModelJob[]; refunds: (Refund & { orderId: string })[]; rx: Map<string, OrderRx>;
+  /** Avisos cerrados (con la hora) y envíos a Lentia repetidos en esta prueba. */
+  closed: Map<number, number>; retried: Set<number>;
 };
 const GENERATION_MS = 18_000;
 
@@ -49,7 +54,7 @@ export function buildState(actions: DemoAction[], now: Date): DemoState {
   // Los ejemplos se anclan a la hora en punto para que sus horas no se muevan entre una visita y la siguiente.
   const base = new Date(Math.floor(now.getTime() / 3_600_000) * 3_600_000);
   const orders = seed.orders(base);
-  const s: DemoState = { orders, events: new Map(), products: seed.products(), stock: seed.stock(), movements: seed.movements(base, orders), settings: { ...seed.SETTINGS }, jobs: seed.jobs(base), refunds: [], rx: seed.recetas(orders) };
+  const s: DemoState = { orders, events: new Map(), products: seed.products(), stock: seed.stock(), movements: seed.movements(base, orders), settings: { ...seed.SETTINGS }, jobs: seed.jobs(base), refunds: [], rx: seed.recetas(orders), closed: new Map(), retried: new Set() };
   for (const o of s.orders) s.events.set(o.id, seedEvents(o));
   for (const x of actions) {
     try { apply(s, x, now); } catch { /* una acción vieja que ya no calza se ignora */ }
@@ -109,6 +114,12 @@ export function apply(s: DemoState, x: DemoAction, now: Date): void {
     if (after < 0) throw new Error("not_enough_stock");
     if (!item) { item = { id: x.id, productId: x.p, variantId: x.v, onHand: 0, minStock: 1 }; s.stock.push(item); }
     move(s, item, x.kind, after - before, x.r ?? null, new Date(x.t).toISOString(), null);
+  } else if (x.a === "alert") {
+    if (!demoCash(s).alerts.some((a) => a.id === x.id)) throw new Error("not_found");
+    if (!s.closed.has(x.id)) s.closed.set(x.id, x.t);
+  } else if (x.a === "retry") {
+    if (!demoCash(s).queue.some((j) => j.id === x.id && j.status === "revisar")) throw new Error("not_found");
+    s.retried.add(x.id);
   } else if (x.a === "rx") {
     const o = s.orders.find((i) => i.id === x.id), rx = s.rx.get(x.id), at = new Date(x.t).toISOString();
     if (!o || !rx) throw new Error("not_found");
