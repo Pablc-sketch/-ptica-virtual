@@ -1,14 +1,20 @@
-import type {Metadata} from 'next';
-import {Suspense} from 'react';
-import {PhotoTryOn} from '@/components/photo-try-on';
-import {tryOnFrames,type TryOnFrame} from '@/lib/tryon-catalog';
-import {getPublishedProducts} from '@/lib/catalog';
-export const metadata:Metadata={title:'Prueba tus marcos',description:'Ajuste facial en tu dispositivo con una foto o tu cámara. Elige entre los marcos del catálogo.'};
-async function TryOn({searchParams}:{searchParams:PageProps<'/probador'>['searchParams']}){
- const q=await searchParams;let frames:TryOnFrame[];
- try{frames=tryOnFrames(await getPublishedProducts());}
- catch{return <p role="alert">No pudimos cargar los marcos del probador. Intenta nuevamente.</p>;}
- if(!frames.length)return <p>No hay frontales disponibles para el probador.</p>;
- return <PhotoTryOn frames={frames} initialSlug={typeof q.marco==='string'?q.marco:undefined} initialColor={typeof q.color==='string'?q.color:undefined}/>;
+import type { Metadata } from "next";
+import { Suspense } from "react";
+import { TryOn } from "@/components/estudio/try-on";
+import { getPublishedProducts } from "@/lib/catalog";
+import { frameModel } from "@/lib/frame-models";
+import { productPrice } from "@/lib/product-price";
+import { initialTryOnFrame, tryOnFrames } from "@/lib/tryon-catalog";
+
+export const metadata: Metadata = { title: "Probador", description: "Pruébate los marcos con tu cámara o con una foto. Tu imagen no sale de tu equipo." };
+async function Loader({ searchParams }: Pick<PageProps<"/probador">, "searchParams">) {
+  const q = await searchParams, products = await getPublishedProducts().catch(() => null);
+  if (!products) return <div className="wrap ct-none" role="alert"><h1 className="nf">No pudimos cargar los marcos</h1><p>Falló la consulta, no tu conexión.</p><a href="/probador" className="btn-solid">Reintentar</a></div>;
+  const frames = await Promise.all(tryOnFrames(products).map(async (f) => { const m = await frameModel(f.slug); return m && m.model.variantId === f.variantId ? { ...f, model: { url: m.model.glbUrl, widthMm: m.model.mm.frameWidth }, widthMm: m.model.mm.frameWidth } : f; }));
+  const first = initialTryOnFrame(frames, typeof q.marco === "string" ? q.marco : undefined, typeof q.color === "string" ? q.color : undefined);
+  if (!first) return <div className="wrap ct-none"><h1 className="nf">Todavía no hay marcos para probar</h1></div>;
+  return <TryOn key={first.id} frames={frames} initial={first.id} prices={Object.fromEntries(products.map((p) => [p.id, productPrice(p).text]))} />;
 }
-export default function Probador({searchParams}:PageProps<'/probador'>){return <main className="container-page py-10 md:py-16"><div className="rx-heading"><h1>Probador</h1><p>Sube una foto o usa la cámara. El marco se acomoda solo a tus ojos y lo puedes mover con el dedo.</p></div><Suspense fallback={<p role="status">Preparando el probador…</p>}><TryOn searchParams={searchParams}/></Suspense></main>;}
+export default function ProbadorPage({ searchParams }: PageProps<"/probador">) {
+  return <main className="st"><Suspense fallback={<p role="status" className="wrap pv-wait">Preparando el probador…</p>}><Loader searchParams={searchParams} /></Suspense></main>;
+}

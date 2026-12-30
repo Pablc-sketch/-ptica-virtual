@@ -1,39 +1,20 @@
 import {describe,it,expect} from 'vitest';
 import {tryOnFrames,initialTryOnFrame} from '../src/lib/tryon-catalog';
-import {cutoutWhite} from '../src/lib/tryon-cutout';
 import {compareFrameIdentity,type FrameIdentity} from '../src/lib/frame-identity';
 import type {CatalogProduct} from '../src/lib/catalog-types';
 const p=(id:string):CatalogProduct=>({id,slug:id,name:id,sku:null,brand:null,description:null,priceClp:null,frameShape:null,material:null,color:'Negro',gender:null,lensWidthMm:null,bridgeMm:null,templeMm:null,images:[{url:`/products/${id}.webp`,alt:id}],modelUrl:null});
-describe('probador sin lista cerrada',()=>{
- it('incluye modelos nuevos y conserva identidades aunque compartan color',()=>{
-  const frames=tryOnFrames(Array.from({length:21},(_,i)=>p(`nuevo-${i}`)));
-  expect(frames).toHaveLength(21);expect(new Set(frames.map(f=>f.id)).size).toBe(21);
+const front=(url:string)=>({url:`/products/${url}.webp`,alt:url});
+describe('marcos del probador',()=>{
+ it('solo entran los que tienen un frente recortado',()=>{expect(tryOnFrames([p('inventado')])).toEqual([]);expect(tryOnFrames([{...p('x'),images:[]}])).toEqual([]);});
+ it('cada color lleva su propio frente y respeta el enlace',()=>{
+  const oslo={...p('oslo'),variants:[{id:'n',name:'Negro',hex:'#000',hex2:null,front:front('optico-oslo-negro')},{id:'l',name:'Lila',hex:'#ccc',hex2:null,front:front('optico-oslo-lila-translucido')},{id:'s',name:'Sin foto',hex:'#fff',hex2:null,front:null}]};
+  const riva={...p('riva'),use:'solar' as const,images:[front('sol-riva-negro-frente')]},frames=tryOnFrames([oslo,riva]);
+  expect(frames.map(f=>f.cut.src)).toEqual(['/tryon/marcos/optico-oslo-negro.webp','/tryon/marcos/optico-oslo-lila-translucido.webp','/tryon/marcos/sol-riva-negro-frente.webp']);
+  expect(initialTryOnFrame(frames,'oslo','l')?.color).toBe('Lila');expect(initialTryOnFrame(frames,'riva','no')?.slug).toBe('riva');expect(initialTryOnFrame(frames,'nada')?.slug).toBe('oslo');
  });
- it('ofrece cada color con su propio frontal y conserva selección por enlace',()=>{
-  const frame=p('nuevo');frame.variants=[{id:'azul',name:'Azul',hex:'#00f',hex2:null,front:{url:'/products/azul.webp',alt:'Azul'}},{id:'sin-foto',name:'Sin foto',hex:'#fff',hex2:null,front:null}];
-  frame.variants.push({id:'negro',name:'Negro',hex:'#000',hex2:null,front:{url:'/products/negro.webp',alt:'Negro'}});
-  const frames=tryOnFrames([frame,p('otro')]);
-  expect(frames).toHaveLength(3);expect(new Set(frames.map(f=>f.id)).size).toBe(3);
-  expect(initialTryOnFrame(frames,'nuevo','negro')?.url).toBe('/products/negro.webp');
-  expect(initialTryOnFrame(frames,'nuevo','azul')?.url).toBe('/products/azul.webp');
-  expect(initialTryOnFrame(frames,'otro','inexistente')?.slug).toBe('otro');
-  expect(initialTryOnFrame(frames,'inexistente')?.slug).toBe('nuevo');
- });
- it('conserva recortes antiguos y descarta productos sin imagen',()=>{
-  const old={...p('ovalo-negro')},empty={...p('vacío'),images:[]};
-  expect(tryOnFrames([old,empty])).toEqual([expect.objectContaining({url:'/products/tryon-ovalo.webp',prepared:true})]);
- });
-});
-describe('transparencia local del frontal',()=>{
- it('quita blanco, conserva color y recorta sin cambiar el tamaño del píxel de entrada',()=>{
-  const data=new Uint8ClampedArray(10*10*4).fill(255);
-  for(let y=3;y<7;y++)for(let x=2;x<8;x++){const i=(y*10+x)*4;data[i]=80;data[i+1]=30;data[i+2]=120;}
-  expect(cutoutWhite(data,10,10)).toEqual({x:2,y:3,width:6,height:4});
-  expect(data[3]).toBe(0);expect(data[(3*10+2)*4+3]).toBe(255);
- });
- it('rechaza imágenes vacías o sin marco visible',()=>{
-  expect(()=>cutoutWhite(new Uint8ClampedArray(400).fill(255),10,10)).toThrow('no_frame');
-  expect(()=>cutoutWhite(new Uint8ClampedArray(),10,10)).toThrow('invalid_image');
+ it('usa las medidas del marco y avisa cuando no las tiene',()=>{
+  const [a]=tryOnFrames([{...p('a'),images:[front('ambar')],lensWidthMm:53,bridgeMm:16}]),[b]=tryOnFrames([{...p('b'),images:[front('ambar')]}]);
+  expect([a.widthMm,a.measured]).toEqual([138,true]);expect(b.measured).toBe(false);
  });
 });
 const identity:FrameIdentity={manufacturer:'Fabricante de prueba',modelReference:'MODELO-A',shape:'Rectangular',material:'Metal',construction:'Semi al aire',bridgeDesign:'Simple',hingeDesign:'Estándar',lensWidthMm:52,bridgeMm:18,templeMm:140,evidenceVerified:true};

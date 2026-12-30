@@ -18,7 +18,7 @@ const SPOTS = (s: Scene) => Object.fromEntries(([["d", s.spot.desktop], ["m", s.
 function SceneArt({ scene, on, first }: { scene: Scene; on: boolean; first: boolean }) {
   const common = { alt: "", fill: true, sizes: "100vw", priority: first } as const;
   const { props: { srcSet: small } } = getImageProps({ ...common, src: scene.mobile.src }), { props: big } = getImageProps({ ...common, src: scene.desktop.src });
-  // eslint-disable-next-line @next/next/no-img-element, jsx-a11y/alt-text -- <picture> con imágenes ya optimizadas por next/image
+  // eslint-disable-next-line jsx-a11y/alt-text -- <picture> con imágenes ya optimizadas por next/image
   return <picture className={`hs-scene ${on ? "is-on" : ""}`}><source media="(max-width: 760px)" srcSet={small} /><img {...big} style={{ objectFit: "cover", objectPosition: `${scene.desktop.focal[0]}% ${scene.desktop.focal[1]}%` }} /></picture>;
 }
 

@@ -197,7 +197,7 @@ async function Content({ searchParams }: { searchParams: SP }) {
         <h2 className="text-2xl">No pudimos verificar tu sesión</h2>
         <p className="mt-2 text-muted">El servicio de acceso no respondió. No es un problema de tu cuenta: inténtalo de nuevo en un momento.</p>
         {/* Recarga completa a propósito: reintenta la consulta al servidor. */}
-        {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+        { }
         <a href="/mi-cuenta" className="btn mt-4">Reintentar</a>
       </div>
     );
