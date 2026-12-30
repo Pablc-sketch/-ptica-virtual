@@ -47,7 +47,7 @@ export function ChooseLens({ product: p, extras, floor, stock, initialColor, ini
       <div className="cf-stage">
         <span className="sun" aria-hidden="true" />
         <FramePhoto key={img.url} src={img.url} alt={img.alt} sizes="(max-width: 960px) 100vw, 46vw" priority zoom className="pv-in" />
-        <p><strong>{name}</strong>{colorName}</p>
+        <div className="cf-now"><p><strong>{name}</strong>{colorName}</p>{price != null && <p aria-hidden="true"><span>{solar ? "Lente de sol" : need === "pantalla" ? "Para la pantalla, filtro azul" : `${NEEDS.find((x) => x.id === need)?.name}, ${offered.find((l) => l.id === treatment)?.name.toLowerCase()}`}<small>Más envío</small></span><b>{clp(price)}</b></p>}</div>
       </div>
       <div className="cf-body">
         <h1>{solar ? "Elige tu color" : "Arma tus lentes"}</h1>

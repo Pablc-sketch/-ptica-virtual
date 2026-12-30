@@ -29,7 +29,7 @@ async function Hero({ c }: { c: SiteContent }) {
     const p = products.find((x) => x.slug === s.productSlug);
     if (!p) return [];
     const l = look(p, s.color);
-    return [{ id: s.id, word: s.word, tone: TONES[s.tone], src: l.front.url, alt: `Marco ${shortName(p.name)}${l.color ? `, ${l.color.toLowerCase()}` : ""}`, href: l.href, name: shortName(p.name), price: productPrice(p).text, scene: s.scene ?? null }];
+    return [{ id: s.id, word: s.word, tone: TONES[s.tone], src: l.front.url, alt: `Marco ${shortName(p.name)}${l.color ? `, ${l.color.toLowerCase()}` : ""}`, href: l.href, name: shortName(p.name), price: `${p.use === "solar" ? "De sol, desde" : "Con tu receta, desde"} ${productPrice(p).text.replace(/^Desde /, "")}`, scene: s.scene ?? null }];
   });
   const from = clp(pricing.pairBaseClp + pricing.extras[pricing.startingTreatment]);
   const copy = (

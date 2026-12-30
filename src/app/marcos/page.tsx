@@ -21,7 +21,7 @@ async function Loader() {
 export default function MarcosPage() {
   return (
     <main className="st">
-      <header className="wrap pg-head"><h1>Marcos</h1><p>Toca un color y míralo cambiar. Si te gusta, pruébatelo.</p></header>
+      <header className="wrap pg-head is-short"><h1>Marcos</h1><p>Toca un color y míralo cambiar. Si te gusta, pruébatelo.</p></header>
       <Suspense fallback={<p className="wrap pv-wait" role="status">Cargando marcos…</p>}><Loader /></Suspense>
       <ComparisonBar />
     </main>

@@ -22,7 +22,7 @@ export function NeedPicker({ products, rx, screens, sun, rxExtra, screensExtra }
   return (
     <div className="wrap np">
       <div className="np-needs" role="group" aria-label="Para qué los quieres">
-        {NEEDS.map(([id, t, d, photo, tone]) => <button key={id} type="button" style={{ "--tone": tone } as CSSProperties} aria-pressed={need === id} onClick={() => { setNeed(id); requestAnimationFrame(() => list.current?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" })); }}><i aria-hidden="true"><FramePhoto src={`/products/${photo}.webp`} alt="" sizes="(max-width: 1100px) 60vw, 36vw" priority /></i><strong>{t}</strong><span>{d}</span><b>desde {clp(from[id])}</b></button>)}
+        {NEEDS.map(([id, t, d, photo, tone]) => <button key={id} type="button" style={{ "--tone": tone } as CSSProperties} aria-pressed={need === id} onClick={() => { setNeed(id); requestAnimationFrame(() => list.current?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" })); }}><i aria-hidden="true"><FramePhoto src={`/products/${photo}.webp`} alt="" sizes="(max-width: 1100px) 50vw, 25vw" priority /></i><strong>{t}</strong><span>{d}</span><b>desde {clp(from[id])}</b></button>)}
       </div>
       <div ref={list} className="np-list" aria-live="polite">
         {need && <><h2>Elige el marco</h2><div className="ct-grid">{shown.map((p, i) => <CatalogCard key={`${need}${p.id}`} p={p} price={price(p)} priority={i < 3} sizes="(max-width: 620px) 100vw, 33vw"

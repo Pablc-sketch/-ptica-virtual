@@ -22,7 +22,7 @@ const START: State = { mode: "espera", hint: "", flat: false, measured: false, e
 export function TryOn({ frames, initial, prices }: { frames: TryOnFrame[]; initial: string; prices: Record<string, string> }) {
   const [id, setId] = useState(initial), [s, setS] = useState<State>(START), [mirror, setMirror] = useState(true), [kind, setKind] = useState<"todos" | "opticos" | "sol">("todos");
   const [size, setSize] = useState(100), [up, setUp] = useState(0), [shots, setShots] = useState<Shot[]>([]), [box, setBox] = useState("3 / 4");
-  const video = useRef<HTMLVideoElement>(null), back = useRef<HTMLCanvasElement>(null), front = useRef<HTMLCanvasElement>(null), flat = useRef<HTMLCanvasElement>(null), file = useRef<HTMLInputElement>(null), rail = useRef<HTMLDivElement>(null), engine = useRef<Engine | null>(null), urls = useRef<string[]>([]);
+  const video = useRef<HTMLVideoElement>(null), back = useRef<HTMLCanvasElement>(null), front = useRef<HTMLCanvasElement>(null), flat = useRef<HTMLCanvasElement>(null), file = useRef<HTMLInputElement>(null), rail = useRef<HTMLDivElement>(null), stage = useRef<HTMLDivElement>(null), engine = useRef<Engine | null>(null), urls = useRef<string[]>([]);
   const f = frames.find((x) => x.id === id) ?? frames[0], live = s.mode === "camara", on = s.mode !== "espera", list = frames.filter((x) => kind === "todos" || (kind === "sol") === x.solar), start = useRef(f);
   const href = `/marcos/${f.slug}${f.variantId ? `?color=${f.variantId}` : ""}`;
 
@@ -34,8 +34,8 @@ export function TryOn({ frames, initial, prices }: { frames: TryOnFrame[]; initi
   }, []);
   const pick = (x: TryOnFrame) => { setId(x.id); void engine.current?.choose(x); };
   const fresh = () => { setSize(100); setUp(0); };
-  const camera = () => { track("probador", f.productId); fresh(); setMirror(true); void engine.current?.camera(); };
-  const photo = (src: Blob | string) => { track("probador", f.productId); fresh(); setMirror(false); void engine.current?.photo(src); };
+  const camera = () => { stage.current?.scrollIntoView({ block: "start" }); track("probador", f.productId); fresh(); setMirror(true); void engine.current?.camera(); };
+  const photo = (src: Blob | string) => { stage.current?.scrollIntoView({ block: "start" }); track("probador", f.productId); fresh(); setMirror(false); void engine.current?.photo(src); };
   async function snap() {
     const b = await engine.current?.shot(mirror); if (!b) return;
     const url = URL.createObjectURL(b); urls.current.push(url); setShots((v) => [{ id: Date.now(), url, name: f.name, color: f.color, href }, ...v].slice(0, 6));
@@ -47,7 +47,7 @@ export function TryOn({ frames, initial, prices }: { frames: TryOnFrame[]; initi
   return (
     <div className="to">
       <div className="to-left">
-        <div className={`to-stage ${on ? "is-on" : ""} ${loose ? "is-loose" : ""}`} style={{ "--box": box, "--tone": TONES[toneFor(f.color)] } as CSSProperties}>
+        <div ref={stage} className={`to-stage ${on ? "is-on" : ""} ${loose ? "is-loose" : ""}`} style={{ "--box": box, "--tone": TONES[toneFor(f.color)] } as CSSProperties}>
           <div className={`to-view ${mirror ? "is-mirror" : ""}`} onPointerDown={down} onPointerMove={move} onPointerUp={() => { drag.current = null; }} onPointerCancel={() => { drag.current = null; }} role="img" aria-label={on ? `${f.name}, ${f.color}, sobre tu cara` : undefined}>
             <video ref={video} muted playsInline aria-hidden="true" /><canvas ref={back} /><canvas ref={front} /><canvas ref={flat} />
           </div>

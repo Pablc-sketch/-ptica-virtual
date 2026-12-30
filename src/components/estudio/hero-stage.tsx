@@ -13,13 +13,21 @@ const wordEm = (w: string) => [...w].reduce((n, c) => n + (/[ijlI.]/.test(c) ? 0
 const QUERY = "(prefers-reduced-motion: reduce)";
 const watchMotion = (cb: () => void) => { const m = window.matchMedia(QUERY); m.addEventListener("change", cb); return () => m.removeEventListener("change", cb); };
 
-const SPOTS = (s: Scene) => Object.fromEntries(([["d", s.spot.desktop], ["m", s.spot.mobile]] as const).flatMap(([k, [x, y, w]]) => [[`--${k}x`, `${x}%`], [`--${k}y`, `${y}%`], [`--${k}w`, `${w}%`]]));
-/** Fondo fotográfico con su propio encuadre para celular. */
-function SceneArt({ scene, on, first }: { scene: Scene; on: boolean; first: boolean }) {
-  const common = { alt: "", fill: true, sizes: "100vw", priority: first } as const;
+const spots = (s: Scene) => Object.fromEntries(([["d", s.spot.desktop], ["m", s.spot.mobile]] as const).flatMap(([k, [x, y, w]]) => [[`--${k}x`, x / 100], [`--${k}y`, y / 100], [`--${k}w`, w / 100]]));
+/** Escena vacía con la foto real del marco apoyada en ella. Todo va en la misma caja, así el marco no se despega de la piedra al cambiar la pantalla. */
+function SceneArt({ f, scene, on, first }: { f: HeroFrame; scene: Scene; on: boolean; first: boolean }) {
+  const common = { alt: "", fill: true, sizes: "(max-width: 760px) 130vw, 110vw", priority: first } as const;
   const { props: { srcSet: small } } = getImageProps({ ...common, src: scene.mobile.src }), { props: big } = getImageProps({ ...common, src: scene.desktop.src });
-  // eslint-disable-next-line jsx-a11y/alt-text -- <picture> con imágenes ya optimizadas por next/image
-  return <picture className={`hs-scene ${on ? "is-on" : ""}`}><source media="(max-width: 760px)" srcSet={small} /><img {...big} style={{ objectFit: "cover", objectPosition: `${scene.desktop.focal[0]}% ${scene.desktop.focal[1]}%` }} /></picture>;
+  return (
+    <div className={`hs-scene ${on ? "is-on" : ""}`} style={{ ...spots(scene), "--em": wordEm(f.word).toFixed(2) } as CSSProperties}>
+      <div className="hs-cover">
+        {/* eslint-disable-next-line jsx-a11y/alt-text -- <picture> con imágenes ya optimizadas por next/image */}
+        <picture><source media="(max-width: 760px)" srcSet={small} /><img {...big} /></picture>
+        <span className="hs-wall" aria-hidden="true">{f.word}</span>
+        <FramePhoto src={f.src} alt={on ? f.alt : ""} sizes="(max-width: 760px) 90vw, 60vw" priority={first} zoom className="hs-real" />
+      </div>
+    </div>
+  );
 }
 
 export function HeroStage({ frames, autoplayMs, children }: { frames: HeroFrame[]; autoplayMs: number | null; children: React.ReactNode }) {
@@ -56,17 +64,17 @@ export function HeroStage({ frames, autoplayMs, children }: { frames: HeroFrame[
   const go = (n: number) => { setI((n + frames.length) % frames.length); setPlaying(false); };
 
   return (
-    <section ref={root} className={`hs ${cur.scene ? "has-scene" : ""}`} aria-label="Marcos destacados" style={{ "--tone": cur.tone } as CSSProperties} onPointerMove={move}>
-      {frames.map((f, n) => f.scene && <SceneArt key={`s-${f.id}`} scene={f.scene} on={n === i} first={n === 0} />)}
+    <section ref={root} className={`hs ${cur.scene ? "has-scene" : ""}`} aria-label="Marcos destacados" style={{ "--tone": cur.scene?.floor ?? cur.tone } as CSSProperties} onPointerMove={move}>
+      {frames.map((f, n) => f.scene && <SceneArt key={`s-${f.id}`} f={f} scene={f.scene} on={n === i} first={n === 0} />)}
       <span className="sun" aria-hidden="true" />
       <div className="hs-stage" onPointerDown={(e) => { drag.current = e.clientX; }} onPointerUp={(e) => { const d = drag.current; drag.current = null; if (d != null && Math.abs(e.clientX - d) > 48) go(i + (e.clientX < d ? 1 : -1)); }}>
         {frames.map((f, n) => {
           const state = n === i ? "on" : n === (i + frames.length - 1) % frames.length ? "past" : "next";
-          return <span key={`w-${f.id}`} className={`hs-word is-${state}`} aria-hidden="true" style={{ "--em": wordEm(f.word).toFixed(2) } as CSSProperties} hidden={!!f.scene}>{f.word}</span>;
+          return f.scene ? null : <span key={`w-${f.id}`} className={`hs-word is-${state}`} aria-hidden="true" style={{ "--em": wordEm(f.word).toFixed(2) } as CSSProperties}>{f.word}</span>;
         })}
         {frames.map((f, n) => {
           const state = n === i ? "on" : n === (i + frames.length - 1) % frames.length ? "past" : "next";
-          return <FramePhoto key={f.id} src={f.src} alt={n === i ? f.alt : ""} sizes="(max-width: 760px) 112vw, 66vw" priority={n === 0} zoom className={`hs-frame is-${state} ${f.scene ? "on-scene" : ""}`} style={f.scene ? (SPOTS(f.scene) as CSSProperties) : undefined} />;
+          return f.scene ? null : <FramePhoto key={f.id} src={f.src} alt={n === i ? f.alt : ""} sizes="(max-width: 760px) 112vw, 66vw" priority={n === 0} zoom className={`hs-frame is-${state}`} />;
         })}
       </div>
       <div className="wrap hs-foot">
