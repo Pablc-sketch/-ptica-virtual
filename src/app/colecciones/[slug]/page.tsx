@@ -29,7 +29,7 @@ async function Collection({ params }: Pick<Props, "params">) {
         <div className="wrap"><h1>{c.title}</h1><p>{c.text}</p></div>
         {c.cover.staged && <small>Imagen ambientada</small>}
       </header>
-      <section className="wrap cl-grid" aria-label={`Marcos de ${c.title}`}>
+      <section className="wrap cl-grid" aria-label={`Colección ${c.title}`}>
         {products.flatMap((p) => {
           const name = p.name.split(" · ")[0], colors = (p.variants ?? []).filter((v) => v.front);
           const looks = colors.length ? colors.map((v) => ({ key: v.id, href: `/marcos/${p.slug}?color=${v.id}`, color: v.name, front: v.front!, back: v.back })) : [{ key: p.id, href: `/marcos/${p.slug}`, color: p.color, front: p.images[0], back: null }];

@@ -308,8 +308,8 @@ main:not(.st)+.ft,#contenido:not(:has(.st))+.ft { margin-top:80px; }
   .hd-tools { margin-right:-10px; }
   .hs { min-height:max(620px,min(100svh,900px)); }
   .hs-stage { min-height:300px; }
-  .hs-word { top:33%; font-size:min(calc(96vw/var(--em)),42vw); }
-  .hs-frame { width:108vw; top:55%; }
+  .hs-word { top:37%; font-size:min(calc(96vw/var(--em)),42vw); }
+  .hs-frame { width:108vw; top:60%; }
   .hs-foot { flex-direction:column; align-items:stretch; gap:20px; padding-bottom:22px; }
   .hs-nav { order:-1; justify-items:stretch; }
   .hs-current { justify-content:space-between; }
