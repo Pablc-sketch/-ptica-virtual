@@ -5,7 +5,7 @@ import { useEffect, useRef } from "react";
 import { canOpen, type Role } from "@/lib/admin/roles";
 
 const GROUPS: [string, [string, string][]][] = [
-  ["Ventas", [["/admin", "Hoy"], ["/admin/pedidos", "Pedidos"], ["/admin/stock", "Stock"], ["/admin/clientes", "Clientes"], ["/admin/cotizaciones", "Cotizaciones"], ["/admin/recetas", "Recetas"], ["/admin/analisis", "Análisis"]]],
+  ["Ventas", [["/admin", "Hoy"], ["/admin/pedidos", "Pedidos"], ["/admin/stock", "Stock"], ["/admin/clientes", "Clientes"], ["/admin/cotizaciones", "Cotizaciones"], ["/admin/recetas", "Recetas"], ["/admin/analisis", "Análisis"], ["/admin/cuadre", "Cuadre y avisos"]]],
   ["Tienda", [["/admin/portada", "Portada"], ["/admin/productos", "Marcos"], ["/admin/orden", "Orden y Google"], ["/admin/modelos", "Motor 3D"], ["/admin/precios", "Precios y costos"]]],
   ["Panel", [["/admin/equipo", "Equipo"], ["/admin/cambios", "Cambios"]]],
 ];

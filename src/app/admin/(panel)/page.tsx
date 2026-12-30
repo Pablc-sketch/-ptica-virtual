@@ -14,7 +14,7 @@ const s = (n: number, one: string, many: string) => (n === 1 ? one : many);
 async function Today() {
   const admin = await getStaff();
   const boss = admin.role === "admin";
-  const [orders, products, stock, jobs, pending] = await Promise.all([admin.orders(), admin.products(), admin.stock(), boss ? admin.jobs() : [], boss ? admin.pending() : { prescriptions: 0, quotes: 0, drafts: 0 }]);
+  const [orders, products, stock, jobs, pending, alerts] = await Promise.all([admin.orders(), admin.products(), admin.stock(), boss ? admin.jobs() : [], boss ? admin.pending() : { prescriptions: 0, quotes: 0, drafts: 0 }, boss ? admin.openAlerts() : 0]);
   const now = new Date(), month = rangeFor("30", now), today = dayKey(now);
   const by = (k: string) => orders.filter((o) => o.status === k);
   const paid = by("paid"), ordered = by("ordered"), shipped = by("shipped");
@@ -23,6 +23,7 @@ async function Today() {
   const review = jobs.filter((j) => j.status === "revision").length;
   const oldest = paid.length ? Math.max(...paid.map((o) => ageDays(o.paidAt ?? o.createdAt, now))) : 0;
   const todo: [number, string, string, string, string][] = ([
+    [alerts, s(alerts, "aviso de pago o de Lentia", "avisos de pagos o de Lentia"), "Dinero, stock o pedidos que no calzan", "/admin/cuadre", "Revisar"],
     [paid.length, s(paid.length, "pedido pagado sin gestionar", "pedidos pagados sin gestionar"), oldest > 0 ? `El más antiguo se pagó hace ${oldest} ${s(oldest, "día", "días")}` : "Se pagaron hoy", "/admin/pedidos?estado=paid", "Gestionar"],
     [ordered.length, s(ordered.length, "pedido espera el marco", "pedidos esperan el marco"), "Despáchalos cuando llegue de la importadora", "/admin/pedidos?estado=ordered", "Ver pedidos"],
     [shipped.length, s(shipped.length, "despacho por confirmar", "despachos por confirmar"), "Revisa el seguimiento y confirma la entrega", "/admin/pedidos?estado=shipped", "Ver despachos"],

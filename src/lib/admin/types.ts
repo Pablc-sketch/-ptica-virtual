@@ -1,6 +1,7 @@
 import type { AuditEntry } from "./audit";
 import type { ContentState, Pickable, SiteContent } from "./content";
 import type { EventCount } from "./funnel";
+import type { Cash } from "./reconcile";
 import type { Member, Role } from "./roles";
 import type { OrderStatus } from "./order-status";
 import type { OrderMoney } from "./refunds";
@@ -79,6 +80,11 @@ export interface AdminData {
   /** Pagos y devoluciones de un pedido. Solo administración. */
   money(orderId: string): Promise<OrderMoney>;
   refund(i: { id: string; orderId: string; paymentId: string; amountClp: number; reason: string }): Promise<Result>;
+  /** Cuadre entre la tienda, Mercado Pago y Lentia para los pedidos pagados entre esos días, con los avisos abiertos. Solo administración. */
+  cash(from: string, to: string): Promise<Cash>;
+  openAlerts(): Promise<number>;
+  resolveAlert(id: number): Promise<Result>;
+  retryLentia(id: number): Promise<Result>;
   orders(sinceIso?: string): Promise<Order[]>;
   order(id: string): Promise<OrderDetail | null>;
   products(): Promise<Product[]>;
