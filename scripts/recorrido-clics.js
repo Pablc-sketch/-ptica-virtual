@@ -17,15 +17,20 @@ window.recorrerConClics = async (sizes = [[1440, 900], [390, 844]]) => {
     const find = (sel, text) => [...doc().querySelectorAll(sel)].find((el) => shown(el) && (!text || text.test(el.getAttribute("aria-label") ?? el.textContent)));
     const main = () => [...doc().querySelectorAll("main")].filter(shown);
     const ok = (pass, what, extra = "") => all.push({ ok: Boolean(pass), what: `${tag}: ${what}`, ...(pass ? {} : { extra: String(extra) }) });
+    // Los celulares no gastan ancho en la barra de desplazamiento; sin esto, 390 se mediría como 375.
+    const bare = () => { if (w <= 960 && !doc().getElementById("sin-barra")) { const s = doc().createElement("style"); s.id = "sin-barra"; s.textContent = "::-webkit-scrollbar{display:none}"; doc().head.append(s); } };
     const hits = (el) => { const r = el.getBoundingClientRect(), at = doc().elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return at && (el === at || el.contains(at) || at.contains(el) && !at.matches("header,main,body,html")) ? null : at; };
     /** Clic de verdad: el elemento tiene que recibirlo donde se ve, sin que otra cosa lo tape. */
     const tap = async (sel, text, what) => {
       const el = await until(() => find(sel, text)); if (!el) { ok(false, `existe ${what}`, sel); return false; }
       const r = el.getBoundingClientRect(); if (r.bottom > win.innerHeight || r.top < 0) { el.scrollIntoView({ block: "center", behavior: "instant" }); await wait(250); }
+      // La barra de compra fija puede tapar algo al pie: una persona baja un poco. El encabezado no tiene esa excusa.
+      if (hits(el)?.closest(".pv-bar")) { el.scrollIntoView({ block: "center", behavior: "instant" }); await wait(250); }
       const over = hits(el); ok(!over, `${what} recibe el clic`, over && `lo tapa ${over.tagName}.${over.className}`);
       el.click(); return true;
     };
     const at = async (path, where) => {
+      bare();
       const there = await until(() => path.test(win.location.pathname + win.location.search) && main().length === 1 && !find("main [role=status]", /Cargando|Preparando/)); await wait(900);
       ok(there, `llega a ${where}`, `${win.location.pathname}, ${main().length} páginas visibles`); if (!main()[0]) return;
       const hd = doc().querySelector("header.hd"), a = hd.getBoundingClientRect(), b = main()[0].getBoundingClientRect(), cs = win.getComputedStyle(hd), home = win.location.pathname === "/";
