@@ -25,8 +25,11 @@ create or replace function public.t_line(p text, q integer default 1) returns js
   when 'pantalla' then jsonb_build_object('product_id', '10000000-0000-4000-8000-000000000001', 'variant_id', '20000000-0000-4000-8000-000000000001', 'kind', 'sin_aumento', 'lens_option', 'filtro-azul', 'quantity', q)
   when 'sol' then jsonb_build_object('product_id', '10000000-0000-4000-8000-000000000002', 'variant_id', null, 'kind', 'sol', 'quantity', q)
   else jsonb_build_object('product_id', '10000000-0000-4000-8000-000000000003', 'variant_id', null, 'kind', 'sol', 'quantity', q) end $$;
-create or replace function public.t_buy(items jsonb, total integer, mail text default 'ana@ejemplo.invalid', k uuid default gen_random_uuid(), ship uuid default '40000000-0000-4000-8000-000000000001') returns uuid language sql as $$
-  select (public.create_checkout_order('secreto-local', k, items, jsonb_build_object('name', 'Persona Prueba', 'email', mail, 'phone', '+56 9 1111 1111', 'region', 'Metropolitana', 'comuna', 'Quilicura', 'street', 'Calle', 'street_number', '1'), ship, total) ->> 'order_id')::uuid $$;
+-- Una receta inventada que cabe en el precio, para cada línea con aumento.
+create or replace function public.t_rx(extra jsonb default '{}', pos integer default 1) returns jsonb language sql as $$ select jsonb_build_object('position', pos, 'source', 'escrita', 'consent_version', 'prueba', 'od_sph', '-1.25', 'od_cyl', '-0.50', 'od_axis', '90', 'oi_sph', '-1.00') || extra $$;
+create or replace function public.t_auto(items jsonb) returns jsonb language sql as $$ select coalesce(jsonb_agg(public.t_rx('{}', n::integer)), '[]') from jsonb_array_elements(items) with ordinality e(v, n) where v ->> 'kind' = 'receta' $$;
+create or replace function public.t_buy(items jsonb, total integer, mail text default 'ana@ejemplo.invalid', k uuid default gen_random_uuid(), ship uuid default '40000000-0000-4000-8000-000000000001', rx jsonb default null) returns uuid language sql as $$
+  select (public.create_checkout_order('secreto-local', k, items, jsonb_build_object('name', 'Persona Prueba', 'email', mail, 'phone', '+56 9 1111 1111', 'region', 'Metropolitana', 'comuna', 'Quilicura', 'street', 'Calle', 'street_number', '1'), ship, total, coalesce(rx, public.t_auto(items))) ->> 'order_id')::uuid $$;
 create or replace function public.t_pay(o uuid, id text, st text, extra jsonb default '{}') returns jsonb language sql as $$
   select public.record_store_payment('secreto-local', o, jsonb_build_object('id', id, 'status', st, 'method', 'debito', 'amount', (select total_clp from public.store_orders where store_orders.id = o), 'currency', 'CLP', 'live_mode', true,
     'updated_at', clock_timestamp(), 'approved_at', case when st in ('approved', 'refunded', 'charged_back') then now() end, 'refunded', 0, 'fee', 1200, 'net', 30000) || extra) $$;
@@ -214,8 +217,6 @@ select t_eq((select count(*)::integer from public.store_orders), 0, 'una compra 
 select t_eq(public.claim_store_order(t_id('propio'), 'malo'), false, 'no se reclama sin el enlace');
 select t_eq(public.claim_store_order(t_id('propio'), (select access_token from public.t_tok)), true, 'con el enlace se suma a la cuenta');
 select t_eq((select count(*)::integer from public.store_order_items), 1, 've sus líneas');
-select public.attach_order_prescription(t_id('propio'), '80000000-0000-4000-8000-00000000000b');
-select t_fails($$select public.attach_order_prescription(t_id('propio'), '80000000-0000-4000-8000-00000000000c')$$, 'not_found', 'no adjunta la receta de otra persona');
 select t_eq((select count(*)::integer from public.store_payments), 0, 'cliente no ve pagos ni comisiones');
 select t_eq((select count(*)::integer from public.store_alerts), 0, 'cliente no ve avisos');
 select t_fails($$update public.store_orders set status = 'paid'$$, 'permission denied', 'cliente no se marca pagado');
@@ -252,10 +253,170 @@ select t_eq(public.admin_move_order(t_id('mixto'), 'ordered', 'shipped', null, '
 reset role;
 select t_eq((select count(*)::integer from public.lentia_outbox where order_id = t_id('mixto')), 1, 'preparar y despachar no repite la venta en Lentia');
 
+-- ---------- Receta antes de pagar ----------
+create or replace function public.t_new(rx jsonb, use text default 'lejos', lens text default 'antirreflejo', mail text default null) returns uuid language sql as $$
+  select public.t_buy(jsonb_build_array(public.t_line('rx') || jsonb_build_object('rx_use', use, 'lens_option', lens)), 32000 + case lens when 'antirreflejo' then 10000 when 'filtro-azul' then 20000 else 0 end, coalesce(mail, gen_random_uuid() || '@ejemplo.invalid'), rx => rx) $$;
+create or replace function public.t_state(rx jsonb, use text default 'lejos', lens text default 'antirreflejo') returns text language sql as $$ select (public.t_order(public.t_new(jsonb_build_array(rx), use, lens))).rx_state $$;
+create or replace function public.t_tok(p text) returns text language sql security definer as $$ select access_token from public.store_orders where id = public.t_id(p) $$;
+create or replace function public.t_has_rx(p text) returns integer language sql security definer as $$ select count(*)::integer from private.order_rx where order_id = public.t_id(p) $$;
+create or replace function public.t_photo(extra jsonb default '{}') returns jsonb language sql as $$ select jsonb_build_object('position', 1, 'source', 'foto', 'consent_version', 'prueba', 'file', encode(decode('ffd8ffe0', 'hex') || convert_to(repeat('x', 200), 'UTF8'), 'base64')) || extra $$;
+select t_as(null);
+select t_fails($$select t_new('[]')$$, 'rx_required:1', 'sin receta no hay pedido');
+select t_fails($$select public.create_checkout_order('secreto-local', gen_random_uuid(), jsonb_build_array(t_line('rx')), '{"name":"Persona","email":"sin@ejemplo.invalid","phone":"+56 9 1111 1111","region":"Metropolitana","comuna":"Quilicura","street":"Calle","street_number":"1"}', '40000000-0000-4000-8000-000000000001', 42000)$$, 'rx_required:1', 'ni aunque el servidor no la mande');
+select t_eq((select count(*)::integer from public.store_orders where buyer_email = 'sin@ejemplo.invalid'), 0, 'y no queda un pedido a medias');
+select t_fails($$select t_new(jsonb_build_array(t_rx('{"oi_sph": null}')))$$, 'rx_required:1', 'falta un ojo');
+select t_fails($$select t_new(jsonb_build_array(t_rx('{"od_axis": null}')))$$, 'rx_required:1', 'cilindro sin eje');
+select t_fails($$select t_new(jsonb_build_array(t_rx('{"od_sph": "-1.30"}')))$$, 'invalid_rx', 'fuera de los pasos de 0,25');
+select t_fails($$select t_new(jsonb_build_array(t_rx('{"od_sph": "1; drop"}')))$$, 'invalid_rx', 'texto en vez de número');
+select t_fails($$select t_new(jsonb_build_array(t_rx('{"od_axis": "181"}')))$$, 'invalid_rx', 'eje imposible');
+select t_fails($$select t_new(jsonb_build_array(t_rx('{"consent_version": ""}')))$$, 'rx_consent', 'sin consentimiento no se guarda');
+select t_fails($$select t_new(jsonb_build_array(t_photo('{"file": "aG9sYQ=="}')))$$, 'rx_file', 'un archivo que no es foto ni PDF');
+select t_fails($$select t_new(jsonb_build_array(t_photo('{"file": "***"}')))$$, 'rx_file', 'un archivo dañado');
+select t_eq(t_state(t_rx()), 'lista', 'una graduación baja se paga al tiro');
+select t_eq(t_state(t_rx('{"od_sph": "-4.00", "od_cyl": "-2.00", "oi_sph": "+4.00"}'::jsonb || '{"oi_sph": "4.00"}')), 'lista', 'el borde del tope cabe');
+select t_eq(t_state(t_rx('{"od_sph": "-4.25"}')), 'por_revisar', 'una esfera más alta no');
+select t_eq(t_state(t_rx('{"oi_sph": "4.25"}')), 'por_revisar', 'basta un ojo');
+select t_eq(t_state(t_rx('{"od_cyl": "-2.25"}')), 'por_revisar', 'un cilindro más alto no');
+select t_eq(t_state(t_rx('{"od_sph": "4.00", "od_cyl": "2.00"}')), 'por_revisar', 'con cilindro positivo se prueba el cristal equivalente');
+select t_eq(t_state(t_rx('{"od_sph": "-4.00", "od_cyl": "2.00"}')), 'lista', 'y si el equivalente es menor, cabe');
+select t_eq(t_state(t_rx('{"prism": true}')), 'por_revisar', 'prisma');
+select t_eq(t_state(t_rx(), 'cerca'), 'por_revisar', 'de cerca sin adición');
+select t_eq(t_state(t_rx('{"od_sph": "1.50", "od_cyl": null, "od_axis": null, "oi_sph": "1.50", "od_add": "2.50", "oi_add": "2.50"}'), 'cerca'), 'lista', 'de cerca suma la adición y cabe');
+select t_eq(t_state(t_rx('{"od_sph": "2.00", "od_cyl": null, "od_axis": null, "oi_sph": "2.00", "od_add": "2.50", "oi_add": "2.50"}'), 'cerca'), 'por_revisar', 'de cerca suma la adición y no cabe');
+select t_eq(t_state(t_rx(), 'lejos', 'basico'), 'por_revisar', 'un cristal sin tope confirmado siempre se revisa');
+select t_eq(t_state(t_rx(), 'lejos', 'filtro-azul'), 'lista', 'filtro azul con su tope');
+select t_eq(t_state(t_photo()), 'por_revisar', 'una foto sola se revisa');
+update public.store_settings set rx_max_sph_antirreflejo = 6;
+select t_eq(t_state(t_rx('{"od_sph": "-5.00"}')), 'lista', 'el tope se cambia sin tocar el código');
+update public.store_settings set rx_max_sph_antirreflejo = null;
+select t_eq(t_state(t_rx()), 'por_revisar', 'sin tope, todo se revisa');
+update public.store_settings set rx_max_sph_antirreflejo = 4;
+select t_fails($$select t_buy(jsonb_build_array(t_line('rx'), t_line('pantalla'), t_line('rx') || '{"lens_option": "filtro-azul"}'), 28000 * 3 + 40000 + 4000, 'dos@ejemplo.invalid', rx => jsonb_build_array(t_rx()))$$, 'rx_required:3', 'cada par con aumento pide la suya');
+select t_eq((t_order(t_buy(jsonb_build_array(t_line('rx'), t_line('rx') || '{"lens_option": "filtro-azul"}'), 28000 * 2 + 30000 + 4000, 'tres@ejemplo.invalid', rx => jsonb_build_array(t_rx(), t_rx('{"od_sph": "-9.00"}', 2))))).rx_state, 'por_revisar', 'si un par no cabe, el pedido entero espera');
+select t_eq((t_order(t_buy(jsonb_build_array(t_line('pantalla')), 42000, 'cuatro@ejemplo.invalid'))).rx_state, 'no_aplica', 'los de pantalla no piden receta');
+do $$ declare v jsonb := jsonb_build_array(public.t_rx('{"od_sph": "-7.77"}')); begin
+  begin perform public.t_new(v); exception when others then
+    declare d text; h text; c text; begin get stacked diagnostics d = pg_exception_detail, h = pg_exception_hint, c = pg_exception_context;
+      perform public.t_ok(sqlerrm = 'invalid_rx' and coalesce(d, '') || coalesce(h, '') || c not like '%7.77%' , 'el error no repite la graduación'); end; end;
+end $$;
+
+-- Por revisar: no aparta, no abre cobro y nadie se la salta
+insert into public.product_variants (id, product_id, color_name, color_hex, status) values ('20000000-0000-4000-8000-000000000009', '10000000-0000-4000-8000-000000000001', 'Verde', '#113311', 'published');
+select t_as('00000000-0000-4000-8000-00000000000a');
+select public.admin_move_stock('10000000-0000-4000-8000-000000000001', '20000000-0000-4000-8000-000000000009', 'entrada', 1, 'Compra', gen_random_uuid());
+select t_as(null);
+insert into t_ids select 'rev', t_buy(jsonb_build_array(t_line('rx') || '{"variant_id": "20000000-0000-4000-8000-000000000009"}', t_line('pantalla')), 80000, 'rev@ejemplo.invalid', rx => jsonb_build_array(t_rx('{"od_sph": "-6.00", "pd": "62"}')));
+select t_eq((select status from public.stock_reservations where order_id = t_id('rev')), 'liberada', 'mientras se revisa no se aparta el marco');
+select t_ok((t_order(t_id('rev'))).open_until > now() + interval '6 days' and (t_order(t_id('rev'))).reserved_until is null, 'espera la revisión, no la media hora del pago');
+select t_eq(public.expire_checkouts('secreto-local') >= 0 and (t_order(t_id('rev'))).status = 'pending_payment', true, 'la tarea no lo vence antes de tiempo');
+select t_fails($$select public.renew_checkout('secreto-local', t_id('rev'), t_tok('rev'))$$, 'rx_pending', 'no se puede pagar por revisar');
+select public.set_checkout_preference('secreto-local', t_id('rev'), 'colada');
+select t_ok((t_order(t_id('rev'))).mp_preference_id is null, 'ni queda anotado un cobro');
+select t_fails($$select public.submit_order_rx('secreto-local', t_id('rev'), t_tok('rev'), jsonb_build_array(t_rx()))$$, 'rx_not_expected', 'no se cambia por otra más baja para saltar la revisión');
+select t_ok(public.get_store_order(t_id('rev'), t_tok('rev'))::text not like '%-6%', 'el enlace del pedido no muestra la graduación');
+select t_eq(public.get_store_order(t_id('rev'), t_tok('rev')) ->> 'rx_state', 'por_revisar', 'solo su estado');
+
+-- Quién la ve
+create table public.t_line_id as select i.id from public.store_order_items i where i.order_id = t_id('rev') and i.position = 1; grant select on public.t_line_id to anon, authenticated; grant select on public.t_ids to anon;
+set role anon;
+select t_fails('select * from private.order_rx', 'permission denied', 'anónimo no lee recetas');
+select t_fails($$select public.admin_order_rx(t_id('rev'))$$, 'permission denied', 'ni las pide');
+select t_fails($$select public.admin_order_rx_file((select id from t_line_id))$$, 'permission denied', 'ni su archivo');
+select t_fails($$select public.submit_order_rx('adivino', t_id('rev'), 'x', '[]')$$, 'forbidden', 'ni las cambia sin el servidor');
+reset role;
+do $$ declare u uuid; n text; begin
+  foreach u in array array['00000000-0000-4000-8000-00000000000b', '00000000-0000-4000-8000-00000000000d']::uuid[] loop
+    n := case when u::text like '%b' then 'otro cliente' else 'ventas' end; perform public.t_as(u); set local role authenticated;
+    perform public.t_fails('select * from private.order_rx', 'permission denied', n || ' no lee recetas');
+    perform public.t_fails('select * from private.order_rx_log', 'permission denied', n || ' no lee el registro');
+    perform public.t_fails($q$select public.admin_order_rx(t_id('rev'))$q$, 'not_admin', n || ' no ve la receta de un pedido');
+    perform public.t_fails($q$select public.admin_order_rx_file((select id from t_line_id))$q$, 'not_admin', n || ' no ve la foto');
+    perform public.t_fails($q$select public.admin_confirm_order_rx(t_id('rev'), 80000, '{}')$q$, 'not_admin', n || ' no confirma precios');
+    perform public.t_fails($q$select public.admin_ask_order_rx(t_id('rev'), 'Mande otra')$q$, 'not_admin', n || ' no pide otra receta');
+    reset role;
+  end loop;
+end $$;
+select t_as('00000000-0000-4000-8000-00000000000a');
+set role authenticated;
+select t_fails('select * from private.order_rx', 'permission denied', 'administración tampoco la lee directo');
+select t_eq(public.admin_order_rx(t_id('rev')) #>> '{items,0,od,sph}', '-6.00', 'administración la ve por su función');
+select t_eq(public.admin_order_rx(t_id('rev')) #>> '{items,0,reason}', 'fuera', 'y por qué quedó por revisar');
+select t_eq(public.admin_order_rx(t_id('rev')) #>> '{log,0,actor}', '00000000-0000-4000-8000-00000000000a', 'queda registro de quién la miró');
+select t_fails($$select public.admin_move_order(t_id('rev'), 'pending_payment', 'paid', 'Transferencia')$$, 'rx_pending', 'marcar pagado a mano no salta la revisión');
+select t_fails($$select public.admin_confirm_order_rx(t_id('rev'), 1, '{}')$$, 'status_conflict', 'confirma sobre el total que está viendo');
+select t_fails($$select public.admin_confirm_order_rx(t_id('rev'), 80000, '{}')$$, 'invalid_price', 'exige un precio por par');
+select t_eq(public.admin_confirm_order_rx(t_id('rev'), 80000, jsonb_build_object((select id from t_line_id)::text, 45000)), 87000, 'confirma el precio con la receta');
+select t_fails($$select public.admin_confirm_order_rx(t_id('rev'), 87000, jsonb_build_object((select id from t_line_id)::text, 1))$$, 'status_conflict', 'el precio confirmado no se mueve');
+reset role;
+select t_as(null);
+select t_eq((t_order(t_id('rev'))).subtotal_clp, 83000, 'el total nuevo cuadra con sus líneas');
+select t_eq((public.get_store_order(t_id('rev'), t_tok('rev')) ->> 'total_before_rx')::integer, 80000, 'quien compra ve el precio anterior y el nuevo');
+select t_eq((public.renew_checkout('secreto-local', t_id('rev'), t_tok('rev')) ->> 'total_clp')::integer, 87000, 'recién ahora puede pagar, y el total nuevo');
+select t_eq((select status from public.stock_reservations where order_id = t_id('rev')), 'activa', 'y se aparta el marco');
+select t_eq(t_pay(t_id('rev'), '501', 'approved', '{"amount": 80000}') ->> 'problem', 'monto', 'pagar el precio viejo no sirve');
+update public.store_orders set reserved_until = now() - interval '1 hour' where id = t_id('rev');
+select public.expire_checkouts('secreto-local');
+select t_eq((t_order(t_id('rev'))).status, 'pending_payment', 'con precio confirmado, no pagar en media hora no lo cierra');
+select t_eq(t_pay(t_id('rev'), '502', 'approved') ->> 'status', 'paid', 'pagado con el precio confirmado');
+select t_eq((select payload #>> '{items,0,unit_price}' from public.claim_lentia_jobs('secreto-local', 50, t_id('rev'))), '45000', 'Lentia recibe el precio confirmado');
+select t_eq(t_has_rx('rev'), 1, 'pagado conserva su receta');
+
+-- Pedir otra: se borra la que no sirve
+insert into t_ids select 'foto', t_new(jsonb_build_array(t_photo()), mail => 'foto@ejemplo.invalid');
+select t_as('00000000-0000-4000-8000-00000000000a');
+set role authenticated;
+select t_eq((public.admin_order_rx_file(((public.admin_order_rx(t_id('foto')) #>> '{items,0,item_id}'))::uuid)) ->> 'mime', 'image/jpeg', 'administración abre la foto');
+select t_fails($$select public.admin_ask_order_rx(t_id('foto'), '')$$, 'reason_required', 'pedir otra exige decir por qué');
+select public.admin_ask_order_rx(t_id('foto'), 'La foto salió borrosa');
+reset role;
+select t_as(null);
+select t_eq(t_has_rx('foto'), 0, 'la foto que no servía se borra');
+select t_eq(public.get_store_order(t_id('foto'), t_tok('foto')) ->> 'rx_message', 'La foto salió borrosa', 'quien compra ve el motivo');
+select t_fails($$select public.renew_checkout('secreto-local', t_id('foto'), t_tok('foto'))$$, 'rx_pending', 'sin receta nueva no paga');
+select t_fails($$select public.submit_order_rx('secreto-local', t_id('foto'), 'malo', jsonb_build_array(t_rx()))$$, 'not_found', 'sin el enlace no se manda otra');
+select t_eq(public.submit_order_rx('secreto-local', t_id('foto'), t_tok('foto'), jsonb_build_array(t_rx())), 'lista', 'la nueva cabe');
+select t_ok((public.renew_checkout('secreto-local', t_id('foto'), t_tok('foto')) ->> 'total_clp')::integer = 42000, 'y puede pagar al precio publicado');
+
+-- Compras que no se terminan
+select t_eq(public.buyer_cancel_order(t_id('foto'), 'malo'), false, 'sin el enlace nadie cancela');
+select t_eq(public.buyer_cancel_order(t_id('foto'), t_tok('foto')), true, 'quien compra puede desistir');
+select t_eq(t_has_rx('foto'), 0, 'y su receta se borra en el acto');
+select t_eq((t_order(t_id('foto'))).cancel_reason, 'comprador', 'queda el motivo');
+insert into t_ids select 'olvido', t_new(jsonb_build_array(t_photo()), mail => 'olvido@ejemplo.invalid');
+update public.store_orders set open_until = now() - interval '1 hour' where id = t_id('olvido');
+select public.expire_checkouts('secreto-local');
+select t_eq((t_order(t_id('olvido'))).cancel_reason, 'expired', 'pasado el plazo se cierra');
+select t_eq(t_has_rx('olvido'), 1, 'la receta espera unos días por si entra un pago tardío');
+update public.store_orders set rx_purge_at = now() - interval '1 minute' where id = t_id('olvido');
+select public.expire_checkouts('secreto-local');
+select t_eq(t_has_rx('olvido'), 0, 'y después se borra con su archivo');
+select t_eq(t_pay(t_id('olvido'), '503', 'approved') ->> 'status', 'paid', 'un pago muy tardío igual se reconoce');
+select t_eq((select count(*)::integer from public.store_alerts where order_id = t_id('olvido') and kind = 'receta'), 1, 'pero avisa que falta la receta');
+select t_eq(public.get_store_order(t_id('olvido'), t_tok('olvido')) ->> 'has_prescription', 'false', 'y la vuelve a pedir');
+select t_eq(public.submit_order_rx('secreto-local', t_id('olvido'), t_tok('olvido'), jsonb_build_array(t_rx('{"od_sph": "-8.00"}'))), 'por_revisar', 'la recibe aunque ya esté pagado');
+select t_as('00000000-0000-4000-8000-00000000000a');
+select t_eq(public.admin_confirm_order_rx(t_id('olvido'), 42000, '{}'), 42000, 'revisarla después de pagado no cambia el precio');
+select t_as(null);
+insert into t_ids select 'corta', t_new(jsonb_build_array(t_rx()), mail => 'corta@ejemplo.invalid');
+select public.cancel_unpaid_checkout('secreto-local', t_id('corta'), 'expired');
+select t_eq(t_has_rx('corta'), 0, 'si nunca se abrió un cobro, se borra de inmediato');
+
+-- La de la cuenta: solo la propia
+select t_fails($$select t_new('[{"position": 1, "source": "cuenta", "consent_version": "p", "prescription_id": "80000000-0000-4000-8000-00000000000b"}]')$$, 'rx_required', 'sin sesión no se usa la receta de una cuenta');
+select t_as('00000000-0000-4000-8000-00000000000c');
+select t_fails($$select t_new('[{"position": 1, "source": "cuenta", "consent_version": "p", "prescription_id": "80000000-0000-4000-8000-00000000000b"}]')$$, 'rx_required', 'ni la de otra persona');
+select t_as('00000000-0000-4000-8000-00000000000b');
+select t_eq((t_order(t_new('[{"position": 1, "source": "cuenta", "consent_version": "p", "prescription_id": "80000000-0000-4000-8000-00000000000b"}]'))).rx_state, 'por_revisar', 'la propia sí, y se revisa');
+-- Tope a las fotos sin pagar
+select t_as(null);
+update private.order_rx set file_bytes = 104857600 where file is not null and order_item_id = (select order_item_id from private.order_rx where file is not null limit 1);
+select t_fails($$select t_new(jsonb_build_array(t_photo()))$$, 'rx_storage', 'nadie llena la base con fotos');
+select t_eq(t_state(t_rx()), 'lista', 'escribir la graduación sigue funcionando');
+
 -- Cuadre
 select t_as('00000000-0000-4000-8000-00000000000a');
 select t_ok((select count(*) from public.store_reconciliation) > 3, 'administración ve el cuadre');
 select t_ok((select bool_and(charged_clp = total_clp) from public.store_reconciliation where status in ('paid', 'ordered', 'shipped')), 'cobrado = total en cada pedido pagado');
 select t_eq((select iva_included_clp from public.store_reconciliation where order_id = t_id('mixto')), 146000 - 122689, 'IVA incluido en pesos enteros');
-select t_ok((select on_hand from public.stock_items) = (select sum(delta) from public.stock_movements), 'saldo = suma de movimientos');
+select t_ok((select sum(on_hand) from public.stock_items) = (select sum(delta) from public.stock_movements), 'saldo = suma de movimientos');
 do $$ begin raise notice 'COMPRAS_OK'; end $$;
