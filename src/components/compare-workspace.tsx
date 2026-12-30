@@ -1,4 +1,5 @@
 "use client";
+import { shapeText } from "@/lib/frame-copy";
 import Link from "next/link";
 import { useEffect, useState, type CSSProperties } from "react";
 import { FramePhoto } from "@/components/estudio/frame-photo";
@@ -10,7 +11,7 @@ import { TONES, toneFor } from "@/lib/studio";
 const mm = (v: number | null) => (v == null ? "Sin medir" : `${v} mm`);
 const ROWS: [string, (p: CatalogProduct) => string][] = [
   ["Precio", (p) => productPrice(p).text], ["Incluye", (p) => (p.use === "solar" ? "Marco y cristales de color" : "Marco y cristales con antirreflejo")],
-  ["Forma", (p) => p.frameShape ?? "Sin dato"], ["Material", (p) => p.material ?? "Sin dato"],
+  ["Forma", (p) => shapeText(p.frameShape) ?? "Sin dato"], ["Material", (p) => p.material ?? "Sin dato"],
   ["Colores", (p) => (p.variants?.length ? p.variants.map((v) => v.name).join(", ") : p.color ?? "Sin dato")],
   ["Ancho del cristal", (p) => mm(p.lensWidthMm)], ["Puente", (p) => mm(p.bridgeMm)], ["Varilla", (p) => mm(p.templeMm)],
 ];

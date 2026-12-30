@@ -21,3 +21,7 @@ const COPY: Record<string, string> = {
   "sol-sicilia": "Redondo dorado con varilla negra. El verde es el de los lentes de sol de toda la vida.",
 };
 export const frameCopy = (slug: string, fallback: string | null) => COPY[slug] ?? fallback;
+
+/** El nombre en español de cada forma; "Clubmaster" además es marca de otro. */
+export const SHAPE_TEXT: Record<string, string> = { "Cat eye": "Ojo de gato", Clubmaster: "Ceja marcada" };
+export const shapeText = (v: string | null | undefined) => (v ? SHAPE_TEXT[v] ?? v : v);

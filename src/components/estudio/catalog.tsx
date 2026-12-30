@@ -1,4 +1,5 @@
 "use client";
+import { SHAPE_TEXT } from "@/lib/frame-copy";
 import Image from "next/image";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -15,7 +16,6 @@ import type { Media } from "@/lib/site-content";
 import { CatalogCard } from "./catalog-card";
 
 const ALIASES: Record<string, string[]> = { oval: ["oval", "ovalado"], rectangular: ["rectangular", "rectangulares"], round: ["redondo", "redondos", "round"], "cat-eye": ["cat eye", "cat-eye", "cateye"] };
-const SHAPE_TEXT: Record<string, string> = { "Cat eye": "Ojo de gato", Clubmaster: "Ceja marcada" };
 const EMPTY = { shape: "", material: "", color: "", size: "", brand: "", price: "" };
 type Facet = keyof typeof EMPTY;
 export type Break = { title: string; text: string; href: string; label: string; media: Media };

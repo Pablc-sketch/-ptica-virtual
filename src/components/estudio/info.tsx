@@ -1,13 +1,15 @@
+import Image from "next/image";
 import type { ReactNode } from "react";
 import { BUSINESS } from "@/data/business";
 
-export function Info({ title, intro, toc, children }: { title: string; intro?: ReactNode; toc?: [string, string][]; children: ReactNode }) {
+export function Info({ title, intro, toc, photo, children }: { title: string; photo?: { url: string; alt: string; at?: string }; intro?: ReactNode; toc?: [string, string][]; children: ReactNode }) {
   return (
     <main className="st">
       <header className="wrap pg-head"><h1>{title}</h1>{intro && <p>{intro}</p>}</header>
-      <div className={`wrap in ${toc ? "has-toc" : ""}`}>
+      <div className={`wrap in ${toc ? "has-toc" : photo ? "has-photo" : ""}`}>
         {toc && <nav aria-label="En esta página"><ul>{toc.map(([id, t]) => <li key={id}><a href={`#${id}`}>{t}</a></li>)}</ul></nav>}
         <div className="in-text">{children}</div>
+        {photo && <figure className="in-photo"><Image src={photo.url} alt={photo.alt} fill sizes="(max-width: 960px) 100vw, 40vw" style={{ objectPosition: photo.at }} /><figcaption>Imagen ambientada</figcaption></figure>}
       </div>
     </main>
   );

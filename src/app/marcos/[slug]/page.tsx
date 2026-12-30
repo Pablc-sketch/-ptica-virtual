@@ -8,7 +8,7 @@ import { ProductView, type ViewColor, type ViewLens } from "@/components/estudio
 import { Tile } from "@/components/estudio/tile";
 import { getProductSeo, getPublishedProduct, getPublishedProducts, getPublishedVariantProductSlug } from "@/lib/catalog";
 import type { CatalogProduct } from "@/lib/catalog-types";
-import { frameCopy } from "@/lib/frame-copy";
+import { frameCopy, shapeText } from "@/lib/frame-copy";
 import { frameModel } from "@/lib/frame-models";
 import { productPrice } from "@/lib/product-price";
 import { getStorePricing, type Treatment } from "@/lib/store-price";
@@ -30,7 +30,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     const p = await getPublishedProduct(slug);
     if (!p) return {};
     const n = shortName(p.name), seo = (await getProductSeo())[p.id];
-    return { title: seo?.title ? { absolute: seo.title } : n, description: seo?.description ?? `${n}: marco ${[p.material?.toLowerCase(), p.frameShape?.toLowerCase()].filter(Boolean).join(", ")}. ${productPrice(p).text}.`.replace("marco .", "") };
+    return { title: seo?.title ? { absolute: seo.title } : n, description: seo?.description ?? `${n}: marco ${[p.material?.toLowerCase(), shapeText(p.frameShape)?.toLowerCase()].filter(Boolean).join(", ")}. ${productPrice(p).text}.`.replace("marco .", "") };
   } catch { return {}; }
 }
 
@@ -74,7 +74,7 @@ async function Detail({ params, searchParams }: Pick<Props, "params" | "searchPa
   const lenses: ViewLens[] = solar || !base ? [] : (Object.keys(LENS_TEXT) as Treatment[]).filter((t) => pricing.extras[t] >= floor)
     .map((t) => ({ id: t, name: LENS_TEXT[t][0], note: LENS_TEXT[t][1], totalClp: base + pricing.extras[t] }));
   const measured = p.lensWidthMm != null && p.bridgeMm != null && p.templeMm != null;
-  const specs = ([["Forma", p.frameShape], ["Material", p.material], ["Colores", colors.length > 1 ? colors.map((c) => c.name).join(", ") : p.color]] as const).filter(([, v]) => v);
+  const specs = ([["Forma", shapeText(p.frameShape)], ["Material", p.material], ["Colores", colors.length > 1 ? colors.map((c) => c.name).join(", ") : p.color]] as const).filter(([, v]) => v);
   return (
     <>
       <ProductView id={p.id} slug={p.slug} name={name} solar={solar} colors={colors} scenes={scenes} lenses={lenses} priceClp={productPrice(p).amount} 

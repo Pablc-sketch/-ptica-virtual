@@ -111,7 +111,7 @@ export function CheckoutForm({ rates, account }: { rates: ShippingRate[]; accoun
       <aside className="self-start box lg:sticky lg:top-28" aria-label="Resumen de la compra">
         <h2 className="text-2xl">Resumen</h2>
         <ul className="mt-4 divide-y divide-line border-y border-line">
-          {cart.lines.map((l) => <li key={l.key} className="flex justify-between gap-4 py-3 text-sm"><span>{l.item.quantity > 1 && `${l.item.quantity} × `}<strong>{l.name}</strong><span className="block text-muted">{[l.color, l.lensLabel].filter(Boolean).join(", ")}</span></span><span className="whitespace-nowrap">{l.lineClp === null ? "" : clp(l.lineClp)}</span></li>)}
+          {cart.lines.map((l) => <li key={l.key} className="flex justify-between gap-4 py-3 text-sm"><span>{l.item.quantity > 1 && `${l.item.quantity} × `}<strong>{l.name}</strong><span className="block text-muted">{[l.color, l.lensLabel].filter(Boolean).join(". ")}</span></span><span className="whitespace-nowrap">{l.lineClp === null ? "" : clp(l.lineClp)}</span></li>)}
         </ul>
         <dl className="mt-4 grid grid-cols-[1fr_auto] gap-y-2 text-sm">
           <dt>Subtotal</dt><dd>{clp(cart.subtotalClp)}</dd><dt>{rate?.method === "retiro" ? "Retiro" : "Envío"}</dt><dd>{rate ? (rate.priceClp ? clp(rate.priceClp) : "Sin costo") : "Por definir"}</dd>

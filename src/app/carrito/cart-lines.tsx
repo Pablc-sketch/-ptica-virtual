@@ -53,7 +53,7 @@ export function CartView() {
                 <h2 className="text-xl">{l.slug ? <Link href={`/marcos/${l.slug}`}>{l.name}</Link> : l.name}</h2>
                 <strong className="whitespace-nowrap">{l.lineClp === null ? "" : clp(l.lineClp)}</strong>
               </div>
-              <p className="text-sm text-muted">{[l.color, l.lensLabel].filter(Boolean).join(", ")}</p>
+              <p className="text-sm text-muted">{[l.color, l.lensLabel].filter(Boolean).join(". ")}</p>
               {l.problem ? <p role="alert" className="mt-2 border-l-2 border-olive pl-3 text-sm font-medium">{l.problem} Quítalo o cámbialo para seguir.</p>
                 : <p className="mt-1 text-xs text-muted">{STOCK_TEXT[l.availability.state]}</p>}
               <div className="mt-3 flex items-center gap-4">

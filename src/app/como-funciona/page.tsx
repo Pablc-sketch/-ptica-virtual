@@ -11,5 +11,5 @@ const STEPS: [string, React.ReactNode][] = [
   ["Montamos y despachamos", "Medimos los cristales ya montados contra tu receta y te mandamos el código para seguir el envío."],
 ];
 export default function ComoFuncionaPage() {
-  return <Info title="Cómo funciona" intro="Cinco pasos. Tú haces los primeros cuatro desde el celular."><ol className="in-steps">{STEPS.map(([t, d]) => <li key={t}><h2>{t}</h2><p>{d}</p></li>)}</ol><p><Link href="/configurar" className="btn-solid">Armar mis lentes</Link></p></Info>;
+  return <Info title="Cómo funciona" intro="Cinco pasos. Tú haces los primeros cuatro desde el celular." photo={{ url: "/products/ctx-optico-kensington-2.webp", alt: "Hombre con el marco Kensington", at: "48% 40%" }}><ol className="in-steps">{STEPS.map(([t, d]) => <li key={t}><h2>{t}</h2><p>{d}</p></li>)}</ol><p><Link href="/configurar" className="btn-solid">Armar mis lentes</Link></p></Info>;
 }
