@@ -40,7 +40,8 @@ def aro(M,ancho,fondo,tc):
     return ob
 def micas(M,tc,esp=1.6):
     v,f=geo.lensmesh(nr=24,nc=300); v=v.copy(); v[:,2]=np.where(v[:,2]>1.7,tc+esp/2,tc-esp/2); ob=[]
-    for sg in(1,-1): ob.append(malla('Mica',pos(v)*[sg,1,1],f,M['mic']))
+    z=geo.L[:,1]; uv=np.c_[np.maximum(-geo.sdf(geo.L,v[:,:2]),0),(v[:,1]-z.min())/(z.max()-z.min())]   # distancia al borde en mm y altura: los usa el tinte
+    for sg in(1,-1): ob.append(malla('Mica',pos(v)*[sg,1,1],f,M['mic'],uv))
     return ob
 def ceja(M,h):
     """barra de pasta sobre el aro (tipo media luna): se dibuja con los puntos de la foto y se abomba"""
@@ -97,17 +98,24 @@ def metal(nombre,col,rough=.1,real=.3):
     x=n.new('ShaderNodeMixShader'); x.inputs[0].default_value=1-real; l.new(b.outputs[0],x.inputs[1]); l.new(e.outputs[0],x.inputs[2]); l.new(x.outputs[0],o.inputs[0]); return m
 def silicona():
     m=principled('Silicona',(1,1,1),.08,0,1,1.40); return m
-def mica_color(col,rey=.9):
-    m=mica(); n,l=m.node_tree.nodes,m.node_tree.links; [q for q in n if q.type=='BSDF_TRANSPARENT'][0].inputs[0].default_value=(*[c**.5 for c in col],1); [q for q in n if q.type=='MATH' and not q.inputs[1].is_linked][0].inputs[1].default_value=rey; [q for q in n if q.type=='BSDF_GLOSSY'][0].inputs[0].default_value=(1,1,1,1); [q for q in n if q.type=='FRESNEL'][0].inputs[0].default_value=1.6
-    # dos ventanas suaves reflejadas en el cristal; se mueven con el ángulo, como un reflejo de verdad
-    tc=n.new('ShaderNodeTexCoord'); tot=None
-    for sg in(1,-1):
-        v=np.array([math.sin(math.radians(24*sg))*math.cos(math.radians(16)),-math.cos(math.radians(24))*math.cos(math.radians(16)),math.sin(math.radians(16))]); d=n.new('ShaderNodeVectorMath'); d.operation='DOT_PRODUCT'; l.new(tc.outputs['Reflection'],d.inputs[0]); d.inputs[1].default_value=v
-        r=n.new('ShaderNodeMapRange'); r.interpolation_type='SMOOTHERSTEP'; l.new(d.outputs['Value'],r.inputs[0]); r.inputs[1].default_value=math.cos(math.radians(24)); r.inputs[2].default_value=1; r.inputs[3].default_value=0; r.inputs[4].default_value=.17
-        if tot: a=n.new('ShaderNodeMath'); a.operation='ADD'; l.new(tot,a.inputs[0]); l.new(r.outputs[0],a.inputs[1]); tot=a.outputs[0]
-        else: tot=r.outputs[0]
-    ge=[q for q in n if q.type=='NEW_GEOMETRY'][0]; c=n.new('ShaderNodeMath'); c.operation='SUBTRACT'; c.inputs[0].default_value=1; l.new(ge.outputs['Backfacing'],c.inputs[1]); k=n.new('ShaderNodeMath'); k.operation='MULTIPLY'; l.new(tot,k.inputs[0]); l.new(c.outputs[0],k.inputs[1])
-    e=n.new('ShaderNodeEmission'); l.new(k.outputs[0],e.inputs[1]); ad=n.new('ShaderNodeAddShader'); o=[q for q in n if q.type=='OUTPUT_MATERIAL'][0]; x=o.inputs[0].links[0].from_socket; l.new(x,ad.inputs[0]); l.new(e.outputs[0],ad.inputs[1]); l.new(ad.outputs[0],o.inputs[0]); return m
+def mica_color(arriba,abajo,velo=.12,borde=.5):
+    """cristal de color medido en la foto: más claro arriba, canto oscuro y ventanas suaves reflejadas. Colores lineales"""
+    m=mica(); n,l=m.node_tree.nodes,m.node_tree.links; de=lambda t:[q for q in n if q.type==t][0]
+    def op(k,a,b=0,c=0,cl=False):
+        q=n.new('ShaderNodeMath'); q.operation=k; q.use_clamp=cl
+        for i,x in enumerate((a,b,c)):
+            if isinstance(x,(int,float)): q.inputs[i].default_value=x
+            else: l.new(x,q.inputs[i])
+        return q.outputs[0]
+    [q for q in n if q.type=='MATH' and not q.inputs[1].is_linked][0].inputs[1].default_value=1.; de('BSDF_GLOSSY').inputs[0].default_value=(1,1,1,1); de('FRESNEL').inputs[0].default_value=1.5
+    tc=n.new('ShaderNodeTexCoord'); uv=n.new('ShaderNodeSeparateXYZ'); l.new(tc.outputs['UV'],uv.inputs[0]); mx=n.new('ShaderNodeMix'); mx.data_type='RGBA'; r=n.new('ShaderNodeMapRange'); r.interpolation_type='SMOOTHSTEP'; r.inputs[1].default_value=.12; r.inputs[2].default_value=.8; l.new(uv.outputs[1],r.inputs[0]); l.new(r.outputs[0],mx.inputs[0])
+    # la luz cruza dos caras: cada una tiñe la raíz del color
+    mx.inputs[6].default_value=(*[c**.5 for c in abajo],1); mx.inputs[7].default_value=(*[c**.5 for c in arriba],1); k=op('SUBTRACT',1,op('MULTIPLY',borde,op('EXPONENT',op('MULTIPLY',uv.outputs[0],-4)))); vm=n.new('ShaderNodeVectorMath'); vm.operation='SCALE'; l.new(mx.outputs[2],vm.inputs[0]); l.new(k,vm.inputs[3]); l.new(vm.outputs[0],de('BSDF_TRANSPARENT').inputs[0])
+    # ventanas reflejadas cada 45 grados alrededor de la cámara: al girar, siempre entra o sale alguna
+    R=n.new('ShaderNodeSeparateXYZ'); l.new(tc.outputs['Reflection'],R.inputs[0]); az=op('ARCTAN2',R.outputs[0],op('MULTIPLY',R.outputs[1],-1)); f=op('POWER',op('MULTIPLY_ADD',op('COSINE',op('MULTIPLY',az,8)),-.5,.5),1.1)
+    lob=lambda c,w:op('EXPONENT',op('MULTIPLY',op('POWER',op('ABSOLUTE',op('DIVIDE',op('SUBTRACT',R.outputs[2],c),w)),2),-1)); g=op('ADD',op('MULTIPLY',lob(.24,.26),1.7),op('MULTIPLY',lob(-.55,.3),1.3))
+    e=n.new('ShaderNodeEmission'); e.inputs[0].default_value=(.86,.94,1,1); l.new(op('MULTIPLY',op('MULTIPLY',f,g),op('MULTIPLY',velo,op('SUBTRACT',1,de('NEW_GEOMETRY').outputs['Backfacing']))),e.inputs[1])
+    ad=n.new('ShaderNodeAddShader'); o=de('OUTPUT_MATERIAL'); x=o.inputs[0].links[0].from_socket; l.new(x,ad.inputs[0]); l.new(e.outputs[0],ad.inputs[1]); l.new(ad.outputs[0],o.inputs[0]); return m
 def dibujo(ruta,w=1400,h=480):
     """dibujo de la pasta tomado de otra foto del mismo marco: 'pares' une puntos del contorno con puntos de esa foto"""
     from scipy.interpolate import RBFInterpolator
@@ -179,7 +187,7 @@ def perla(M,h):
 def materiales():
     oro=metal('Metal dorado',(.97,.72,.44),.09,.2); ace=metal('Metal plateado',(.90,.88,.86),.06,.2); c=geo.CFG['slug']; s=dict(sil=silicona())
     if c=='optico-manhattan': return dict(s,met=oro,bis=oro,mic=mica(),pas=liso('Pasta azul noche',(.0024,.0052,.036),.022))
-    if c=='sol-riva': return dict(s,met=ace,bis=ace,mic=mica_color((.13,.36,.70),1.6))
+    if c=='sol-riva': return dict(s,met=ace,bis=ace,mic=mica_color((.24,.45,.72),(.112,.335,.665)))
     a=dibujo('/tmp/dib-perla.png'); b=tira('/tmp/dib-perla-v.png',a); return dict(s,met=ace,bis=ace,mic=mica(),fre=pasta('Pasta nacarada',a,False,geo.GR*.9,1.12),var=pasta('Pasta varilla',b,True,3.3,1.12))
 ARMA={'optico-manhattan':manhattan,'sol-riva':riva,'optico-perla':perla}
 def build(h=.25):
