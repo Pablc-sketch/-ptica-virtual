@@ -17,6 +17,8 @@ const TEXT: [string, string][] = [
   ["no_account", "Esa persona todavía no tiene cuenta. Pídele que se registre en la tienda y vuelve a intentarlo."],
   ["draft_missing", "No hay un borrador que publicar."],
   ["content_too_big", "El contenido es demasiado largo. Quita algunos marcos o colecciones."],
+  ["rx_pending", "Falta revisar su receta y confirmar el precio."],
+  ["invalid_price", "Escribe el precio de cada par, en pesos."],
   ["refund_too_high", "Es más de lo que queda por devolver de este pago."],
   ["not_found", "No se encontró. Actualiza la página."],
   ["not_admin", "Tu cuenta no tiene permiso para esto."],

@@ -59,6 +59,10 @@ export async function demoData(): Promise<AdminData> {
     audit: async (limit = 100) => demoAudit(saved, now).slice(0, limit),
     events: async (from, to) => demoEvents(now).filter((e) => e.day >= from && e.day <= to),
     money: async (id) => { const o = s.orders.find((x) => x.id === id), refunds = s.refunds.filter((r) => r.orderId === id); return { ready: true, payments: o?.paidAt && o.paymentId ? [{ id: o.paymentId, amountClp: o.totalClp, refundedClp: refunds.reduce((a, r) => a + r.amountClp, 0) }] : [], refunds: copy(refunds) }; },
+    orderRx: async (id) => copy(s.rx.get(id) ?? null),
+    orderRxFile: async () => null, // en la versión de prueba no hay recetas de nadie
+    confirmRx: async (i) => { const o = s.orders.find((x) => x.id === i.orderId); return !o || o.totalClp !== i.expectedTotalClp ? { error: friendly(new Error("status_conflict")) } : run({ a: "rx", id: i.orderId, p: Object.values(i.prices)[0], t: now.getTime() }, "Precio confirmado en esta prueba"); },
+    askRx: async (id, m) => run({ a: "rx", id, m, t: now.getTime() }, "Se pidió otra receta en esta prueba"),
     refund: async (i) => {
       if (s.refunds.some((r) => r.id === i.id)) return { ok: "Devolución de prueba registrada" };
       const o = s.orders.find((x) => x.id === i.orderId);

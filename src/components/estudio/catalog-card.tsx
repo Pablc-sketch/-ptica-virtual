@@ -27,7 +27,7 @@ export function CatalogCard({ p, price, color, stock, to, priority, sizes }: {
           {v?.back && <FramePhoto key={v.back.url} src={v.back.url} alt="" sizes={sizes} className="tl-back" />}
           {note && <em>{note}</em>}
         </span>
-        <span className="tl-meta"><strong>{name}</strong><span>{price}</span><small>{colorName}</small></span>
+        <span className="tl-meta"><strong>{name}</strong><span>{price}</span><small>{colorName}{p.use === "solar" ? ", de sol" : ""}</small></span>
       </Link>
       <FavButton id={p.id} name={name} className="ct-fav" />
       {looks.length > 1 && (

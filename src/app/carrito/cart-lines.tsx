@@ -4,20 +4,20 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { MAX_PER_LINE, removeFromCart, setCartQuantity, useCart } from "@/lib/cart";
-import type { PricedCart } from "@/lib/checkout/types";
+import type { PricedCart, RxLimits } from "@/lib/checkout/types";
 import { clp } from "@/lib/format";
 import { replaceSelection } from "@/lib/local-store";
 import { TONES, toneFor } from "@/lib/studio";
 import { quoteCart } from "./actions";
 
-export type Quote = { items: string; cart: PricedCart; open: boolean; demo: boolean } | { items: string; failed: true };
+export type Quote = { items: string; cart: PricedCart; open: boolean; demo: boolean; rxLimits: RxLimits } | { items: string; failed: true };
 /** Pide el precio de hoy cada vez que cambia el carrito. Mientras llega, se mantiene lo anterior. */
 export function useQuote() {
   const items = useCart(), json = JSON.stringify(items), [quote, setQuote] = useState<Quote | null>(null), [tries, setTries] = useState(0), last = useRef("");
   useEffect(() => {
     last.current = json;
     if (json === "[]") return;
-    quoteCart(JSON.parse(json)).then((r) => { if (last.current === json) setQuote(r.ok ? { items: json, cart: r.cart, open: r.open, demo: r.demo } : { items: json, failed: true }); })
+    quoteCart(JSON.parse(json)).then((r) => { if (last.current === json) setQuote(r.ok ? { items: json, cart: r.cart, open: r.open, demo: r.demo, rxLimits: r.rxLimits } : { items: json, failed: true }); })
       .catch(() => { if (last.current === json) setQuote({ items: json, failed: true }); });
   }, [json, tries]);
   return { items, quote, fresh: quote?.items === json, retry: () => setTries((n) => n + 1) };
@@ -56,9 +56,9 @@ export function CartView() {
               <p className="text-sm text-muted">{[l.color, l.lensLabel].filter(Boolean).join(". ")}</p>
               {l.problem ? <p role="alert" className="mt-2 border-l-2 border-olive pl-3 text-sm font-medium">{l.problem} Quítalo o cámbialo para seguir.</p>
                 : <p className="mt-1 text-xs text-muted">{STOCK_TEXT[l.availability.state]}</p>}
-              <div className="mt-3 flex items-center gap-4">
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-x-3">
                 <label className="flex items-center gap-2 text-sm">Cantidad
-                  <select className="field !min-h-11 !w-20" value={l.item.quantity} onChange={(e) => setCartQuantity(l.key, Number(e.target.value))}>
+                  <select className="field !min-h-11 !w-[68px]" value={l.item.quantity} onChange={(e) => setCartQuantity(l.key, Number(e.target.value))}>
                     {Array.from({ length: MAX_PER_LINE }, (_, i) => <option key={i}>{i + 1}</option>)}
                   </select>
                 </label>

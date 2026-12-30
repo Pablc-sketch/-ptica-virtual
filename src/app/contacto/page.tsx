@@ -9,7 +9,7 @@ const ASKS: [string, string][] = [
 ];
 export default function ContactoPage() {
   return (
-    <Info title="Hablemos" intro="Elige de qué se trata y se abre WhatsApp con el mensaje empezado.">
+    <Info photo={{ url: "/escenas/retrato-1.webp", alt: "Mujer con lentes, en la calle" }} title="Hablemos" intro="Elige de qué se trata y se abre WhatsApp con el mensaje empezado.">
       <ul className="in-asks">{ASKS.map(([t, m]) => <li key={t}><a href={wa(m)}>{t}</a></li>)}</ul>
       <section><h2>Quiénes somos</h2><Seller /></section>
       <p>¿Buscas <Link href="/cambios-y-garantia" className="lnk">cambios y garantía</Link> o las <Link href="/ayuda" className="lnk">preguntas frecuentes</Link>?</p>

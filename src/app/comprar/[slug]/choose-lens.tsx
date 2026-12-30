@@ -36,7 +36,7 @@ export function ChooseLens({ product: p, extras, floor, stock, initialColor, ini
   const v = looks.find((x) => x.id === color), img = v?.front ?? p.images[0], colorName = v?.name ?? p.color;
   const there = stock[stockKey(p.id, color)] ?? { state: "sin_dato" as const, onHand: null }, out = there.state === "agotado";
   const lens: LensChoice | null = solar ? { kind: "sol" } : need === "pantalla" ? { kind: "sin_aumento", treatment: "filtro-azul" }
-    : need === "lejos" || need === "cerca" ? { kind: "receta", use: need, treatment, prescription: "subir_despues" } : null;
+    : need === "lejos" || need === "cerca" ? { kind: "receta", use: need, treatment } : null;
   const price = lens && unitPrice(p, lens, extras), base = p.pairBasePriceClp ?? 0;
   // El precio de partida ya trae el tratamiento inicial: se muestra lo que suma cada elección.
   const first = base + (solar ? 0 : extras[floor]), more = price == null ? 0 : price - first;
@@ -47,7 +47,7 @@ export function ChooseLens({ product: p, extras, floor, stock, initialColor, ini
       <div className="cf-stage">
         <span className="sun" aria-hidden="true" />
         <FramePhoto key={img.url} src={img.url} alt={img.alt} sizes="(max-width: 960px) 100vw, 46vw" priority zoom className="pv-in" />
-        <p><strong>{name}</strong>{colorName}</p>
+        <div className="cf-now"><p><strong>{name}</strong>{colorName}</p>{price != null && <p aria-hidden="true"><span>{solar ? "Lente de sol" : need === "pantalla" ? "Para la pantalla, filtro azul" : `${NEEDS.find((x) => x.id === need)?.name}, ${offered.find((l) => l.id === treatment)?.name.toLowerCase()}`}<small>Más envío</small></span><b>{clp(price)}</b></p>}</div>
       </div>
       <div className="cf-body">
         <h1>{solar ? "Elige tu color" : "Arma tus lentes"}</h1>
@@ -80,7 +80,7 @@ export function ChooseLens({ product: p, extras, floor, stock, initialColor, ini
             <button className="btn-buy" disabled={out}><span>{out ? "Agotado en este color" : "Agregar al carrito"}</span>{!out && <b>{clp(price)}</b>}</button>
             {/* Decreto que regula la exclusión del retracto: va junto al precio, destacado y no más chico que él. */}
             <p className="cf-law">{lens.kind === "receta" ? <><strong>Sin derecho a retracto:</strong> se fabrican con tu graduación. Si salen mal, corre la garantía legal de 6 meses.</> : <><strong>Con derecho a retracto:</strong> tienes 10 días desde que los recibes para arrepentirte, sin uso.</>}</p>
-            {lens.kind === "receta" && <p className="fine">Mandas tu receta después de pagar y la revisa un profesional antes de fabricar. Si necesitas otro cristal, te avisamos y decides tú.</p>}
+            {lens.kind === "receta" && <p className="fine">Te pedimos la receta antes de pagar. Si escribes los números, sabes el precio al tiro. Si subes una foto, la revisamos primero y no te cobramos nada.</p>}
             {full && <p role="alert" className="cf-alert">Tu carrito ya tiene {MAX_LINES} lentes distintos. <Link href="/carrito" className="lnk">Revísalo</Link> antes de agregar otro.</p>}
           </section>)}
       </div>

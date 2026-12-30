@@ -4,7 +4,7 @@ Guía corta para el día a día. Se entra en `/admin` con una cuenta que tenga p
 
 ## Gestionar un pedido
 1. Abre **Hoy**. Arriba está lo pendiente, con el pago más antiguo primero.
-2. Entra al pedido. Si lleva receta, revísala antes de fabricar.
+2. Entra al pedido. Si lleva receta, ábrela ahí mismo y revísala antes de fabricar. Los que dicen **Receta por revisar** no se han cobrado: confirma el precio o pide otra receta, y avísale por WhatsApp.
 3. En **Qué sigue** marca **pedido a importadora** o **Despachar**. Al despachar, elige el transporte y escribe el seguimiento.
 4. Cuando llegue, **Confirmar entrega**.
 

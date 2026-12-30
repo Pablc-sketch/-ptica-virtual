@@ -17,7 +17,7 @@ export const DEMO_CONTENT: SiteContent = {
     title: "Elige bien. Los vas a usar todos los días.", text: "Marco y cristales con tu receta, desde {precio}.", cta: { label: "Ver los marcos", href: "/marcos" }, secondary: { label: "Probármelos", href: "/probador" }, autoplayMs: 6500,
     slides: [
       { id: "riviera", productSlug: "cat-eye-ambar", color: null, word: "Riviera", tone: "salvia", visible: true },
-      { id: "sicilia", productSlug: "sol-sicilia", color: "Dorado con verde", word: "Sicilia", tone: "rosado", visible: true },
+      { id: "riva", productSlug: "sol-riva", color: "Dorado con ámbar", word: "Riva", tone: "rosado", visible: true },
       { id: "manhattan", productSlug: "optico-manhattan", color: "Negro con plateado", word: "Manhattan", tone: "miel", visible: true },
     ],
   },

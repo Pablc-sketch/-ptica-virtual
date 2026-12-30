@@ -1,7 +1,8 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { apply, buildState } from "@/lib/admin/demo-state";
 import { demoCash } from "@/lib/admin/demo-cash";
-import { ALERTS, cashTotals, ivaIn, sortAlerts, verdict, type Alert, type CashRow } from "@/lib/admin/reconcile";
+import { ALERTS, alertText, cashTotals, ivaIn, sortAlerts, verdict, type Alert, type CashRow } from "@/lib/admin/reconcile";
 import { canOpen } from "@/lib/admin/roles";
 
 const row = (x: Partial<CashRow> = {}): CashRow => ({ orderId: "a", paidAt: "2026-12-30T12:00:00Z", status: "paid", totalClp: 38_000, ivaClp: 6_067, chargedClp: 38_000, refundedClp: 0, orderRefundedClp: 0, feeClp: 1_444, netClp: 36_556, lentia: "hecho", folio: "1", ...x });
@@ -65,5 +66,14 @@ describe("cuadre de ejemplo", () => {
     const c = demoCash(s), r = c.rows.find((x) => x.orderId === o.id)!;
     expect([r.refundedClp, r.orderRefundedClp]).toEqual([5_000, 5_000]);
     expect(c.alerts.some((a) => a.orderId === o.id && a.kind === "ajustar_en_lentia")).toBe(true);
+  });
+});
+
+describe("avisos y base de datos", () => {
+  it("hay un texto para cada tipo de aviso que la base puede crear, y uno de respaldo", () => {
+    const sql = readFileSync("supabase/pendientes/04_compras_y_pagos.sql", "utf8"), kinds = [...sql.slice(sql.indexOf("create table public.store_alerts")).match(/kind in \(([^)]+)\)/)![1].matchAll(/'(\w+)'/g)].map((m) => m[1]);
+    expect(kinds.length).toBeGreaterThan(9);
+    expect(kinds.sort()).toEqual(Object.keys(ALERTS).sort());
+    expect(alertText("algo_nuevo").title).toBe("Aviso nuevo");
   });
 });

@@ -15,6 +15,7 @@ import type { Alert, AlertKind, Cash, CashRow, LentiaJob, LentiaStatus } from ".
 import { REFUND_ERROR, type Refund } from "./refunds";
 import type { AdminData, LensOption, ModelJob, ModelLicense, ModelOrigin, MovementKind, Order, OrderCosts, OrderEvent, Product, Result, Settings, StockResult } from "./types";
 import type { OrderStatus } from "./order-status";
+import type { OrderRx, OrderRxItem, RxState } from "./order-rx";
 
 const WORK = "modelos-trabajo", PAGE = 1000;
 const one = <T,>(v: T | T[] | null | undefined): T | null => (Array.isArray(v) ? v[0] ?? null : v ?? null);
@@ -29,16 +30,16 @@ const done = (error: { message: string; code?: string } | null, ok: string): Res
 type PrivateRow = { note: string | null; cost_frame_clp: number | null; cost_lens_clp: number | null; cost_packaging_clp: number | null; cost_shipping_clp: number | null; cost_fee_clp: number | null; stock_result: StockResult | null };
 type OrderRow = {
   id: string; created_at: string; paid_at: string | null; status: OrderStatus; product_id: string; variant_id: string | null; product_name: string; color_name: string | null;
-  lens_option: LensOption | null; needs_prescription: boolean; quantity: number; unit_price_clp: number; total_clp: number; refunded_clp?: number | null; buyer_name: string; buyer_email: string; buyer_phone: string;
+  lens_option: LensOption | null; needs_prescription: boolean; rx_state?: RxState; quantity: number; unit_price_clp: number; total_clp: number; refunded_clp?: number | null; buyer_name: string; buyer_email: string; buyer_phone: string;
   ship_to: Order["shipTo"] | null; mp_payment_id: string | null; carrier: string | null; tracking_code: string | null; shipped_at: string | null; delivered_at: string | null;
   store_order_private: PrivateRow | PrivateRow[] | null;
 };
-const ORDER_SELECT = "id, created_at, paid_at, status, product_id, variant_id, product_name, color_name, lens_option, needs_prescription, quantity, unit_price_clp, total_clp, refunded_clp, buyer_name, buyer_email, buyer_phone, ship_to, mp_payment_id, carrier, tracking_code, shipped_at, delivered_at, store_order_private(note, cost_frame_clp, cost_lens_clp, cost_packaging_clp, cost_shipping_clp, cost_fee_clp, stock_result)";
+const ORDER_SELECT = "id, created_at, paid_at, status, product_id, variant_id, product_name, color_name, lens_option, needs_prescription, rx_state, quantity, unit_price_clp, total_clp, refunded_clp, buyer_name, buyer_email, buyer_phone, ship_to, mp_payment_id, carrier, tracking_code, shipped_at, delivered_at, store_order_private(note, cost_frame_clp, cost_lens_clp, cost_packaging_clp, cost_shipping_clp, cost_fee_clp, stock_result)";
 function toOrder(r: OrderRow): Order {
   const p = one(r.store_order_private);
   return {
     id: r.id, createdAt: r.created_at, paidAt: r.paid_at, status: r.status, productId: r.product_id, variantId: r.variant_id, productName: r.product_name, colorName: r.color_name,
-    lens: r.lens_option, needsRx: r.needs_prescription, quantity: r.quantity, unitClp: r.unit_price_clp, totalClp: r.total_clp, refundedClp: r.refunded_clp ?? 0, buyerName: r.buyer_name, buyerEmail: r.buyer_email,
+    lens: r.lens_option, needsRx: r.needs_prescription, rxState: r.rx_state, quantity: r.quantity, unitClp: r.unit_price_clp, totalClp: r.total_clp, refundedClp: r.refunded_clp ?? 0, buyerName: r.buyer_name, buyerEmail: r.buyer_email,
     buyerPhone: r.buyer_phone, shipTo: r.ship_to ?? {}, paymentId: r.mp_payment_id, carrier: r.carrier, tracking: r.tracking_code, shippedAt: r.shipped_at, deliveredAt: r.delivered_at,
     costs: { frame: p?.cost_frame_clp ?? null, lens: p?.cost_lens_clp ?? null, packaging: p?.cost_packaging_clp ?? null, shipping: p?.cost_shipping_clp ?? null, fee: p?.cost_fee_clp ?? null },
     stockResult: p?.stock_result ?? null, note: p?.note ?? null,
@@ -84,6 +85,24 @@ export async function supabaseData(): Promise<AdminData> {
       if (isMissingMigration(p.error?.code) || isMissingMigration(r.error?.code)) return none; // la compra con pagos registrados llega con su propia migración
       return { ready: Boolean(process.env.MP_ACCESS_TOKEN && process.env.PAYMENTS_SECRET), payments: must(p).map((x) => ({ id: x.mp_payment_id, amountClp: x.amount_clp, refundedClp: x.refunded_clp })), refunds: must(r).map((x) => ({ id: x.id, paymentId: x.mp_payment_id, amountClp: x.amount_clp, reason: x.reason, status: x.status as Refund["status"], at: x.created_at })) };
     },
+    async orderRx(id) {
+      if (role !== "admin") return null;
+      type Item = Omit<OrderRxItem, "id" | "unitClp" | "hasFile" | "prescriptionId"> & { item_id: string; unit_price: number; file_mime: string | null; prescription_id: string | null };
+      const r = await db.rpc("admin_order_rx", { p_order: id });
+      if (isMissingMigration(r.error?.code)) return null;
+      const d = must(r) as { state: RxState; message: string | null; total_before: number | null; open_until: string | null; items: Item[]; log: { action: string; at: string; actor: string | null }[] } | null;
+      if (!d) return null;
+      const names = await staff();
+      return { state: d.state, message: d.message, totalBeforeClp: d.total_before, openUntil: d.open_until, log: d.log.map((l) => ({ action: l.action, at: l.at, who: l.actor ? names.get(l.actor) ?? null : null })),
+        items: d.items.map((i) => ({ id: i.item_id, name: i.name, color: i.color, lens: i.lens, use: i.use, quantity: i.quantity, unitClp: i.unit_price, source: i.source, reason: i.reason, prism: !!i.prism, pd: i.pd, hasFile: !!i.file_mime, prescriptionId: i.prescription_id, od: i.od, oi: i.oi })) } satisfies OrderRx;
+    },
+    async orderRxFile(id) {
+      if (role !== "admin") return null;
+      const { data: f, error } = await db.rpc("admin_order_rx_file", { p_item: id });
+      return error || !f ? null : { mime: (f as { mime: string }).mime, bytes: Buffer.from((f as { data: string }).data, "base64") };
+    },
+    async confirmRx(i) { const { error } = await db.rpc("admin_confirm_order_rx", { p_order: i.orderId, p_expected_total: i.expectedTotalClp, p_prices: i.prices }); return done(error, "Precio confirmado. Ya se puede pagar"); },
+    async askRx(id, message) { const { error } = await db.rpc("admin_ask_order_rx", { p_order: id, p_message: message }); return done(error, "Se pidió otra receta"); },
     async refund(i) {
       if (role !== "admin") return { error: REFUND_ERROR.not_admin };
       const r = await refundOrder(i);

@@ -7,13 +7,13 @@ const L = ({ to, children }: { to: string; children: React.ReactNode }) => <Link
 const GROUPS: [string, string, [string, React.ReactNode][]][] = [
   ["compra", "La compra", [
     ["¿Qué incluye el precio?", "El par completo: marco y cristales. El envío se suma aparte y lo ves antes de pagar."],
-    ["¿Tengo que crear una cuenta?", <>No. La cuenta sirve para guardar tu receta y tus direcciones. <L to="/mi-cuenta">Crear cuenta</L></>],
+    ["¿Tengo que crear una cuenta?", <>No. Puedes comprar y mandar tu receta sin cuenta. Tenerla sirve para no volver a escribir tu dirección ni subir la receta otra vez. <L to="/mi-cuenta">Crear cuenta</L></>],
     ["¿Cómo pago?", "Con Mercado Pago. Los datos de tu tarjeta los escribes allá, nunca en esta página."],
-    ["¿El precio puede cambiar después?", "Solo si tu graduación necesita un cristal especial. Te avisamos antes de fabricar y tú decides si sigues o te devolvemos la plata."],
+    ["¿El precio puede cambiar después?", "Tu receta va primero, así que pagas sabiendo el precio con tu graduación. Si al revisarla encontramos algo distinto, te escribimos antes de fabricar: sigues o te devolvemos la plata."],
     ["¿Qué hace el corazón?", "Guarda el marco en este equipo para que lo encuentres después. No lo vemos nosotros."],
   ]],
   ["receta", "La receta", [
-    ["¿Cuándo la mando?", "Después de pagar. Una foto derecha y con luz basta. También puedes subirla antes, desde tu cuenta."],
+    ["¿Cuándo la mando?", "Antes de pagar. Si escribes los números y tu graduación entra en el precio, pagas al tiro. Si subes una foto o necesitas otro cristal, la revisamos primero y no te cobramos hasta que sepas cuánto sale."],
     ["Mi receta no trae la distancia pupilar", <>No importa. Te ayudamos a medirla. <L to="/guia#dp">Qué es y cómo se mide</L></>],
     ["¿Sirve una receta antigua?", "Depende de la fecha y de cuánto te haya cambiado la vista. Mándala y te decimos si conviene controlarte antes."],
     ["¿Hacen bifocales y multifocales?", <>Sí, cotizando aparte: hay que medirte con el marco puesto. <a className="lnk" href={wa("Hola, quiero cotizar bifocales o multifocales.")}>Pedir cotización</a></>],

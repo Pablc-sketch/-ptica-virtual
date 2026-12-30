@@ -12,7 +12,7 @@ export type CashRow = {
 };
 export type LentiaStatus = "pendiente" | "hecho" | "revisar";
 export type LentiaJob = { id: number; orderId: string; kind: "venta" | "devolucion" | "anulacion" | "liberar"; status: LentiaStatus; attempts: number; error: string | null; nextAt: string };
-export type AlertKind = "monto_distinto" | "moneda_distinta" | "pago_de_prueba" | "pago_duplicado" | "pago_en_cancelado" | "sin_stock" | "contracargo" | "reclamo" | "lentia" | "ajustar_en_lentia";
+export type AlertKind = "monto_distinto" | "moneda_distinta" | "pago_de_prueba" | "pago_duplicado" | "pago_en_cancelado" | "sin_stock" | "contracargo" | "reclamo" | "lentia" | "ajustar_en_lentia" | "receta";
 export type Alert = { id: number; orderId: string; kind: AlertKind; detail: string | null; at: string; resolvedAt: string | null; resolvedBy: string | null };
 /** `ready` = la base ya tiene los pagos. Mientras no, la pantalla lo dice en vez de mostrar ceros. */
 export type Cash = { ready: boolean; rows: CashRow[]; alerts: Alert[]; queue: LentiaJob[] };
@@ -26,10 +26,13 @@ export const ALERTS: Record<AlertKind, { title: string; todo: string }> = {
   monto_distinto: { title: "El monto no calza", todo: "Compara el pago con el pedido antes de prepararlo." },
   moneda_distinta: { title: "Pago en otra moneda", todo: "Revísalo en Mercado Pago. No prepares el pedido todavía." },
   sin_stock: { title: "Se vendió sin stock", todo: "Pide el marco o devuelve el dinero." },
+  receta: { title: "Pagado sin receta revisada", todo: "Revisa la receta en el pedido antes de fabricar." },
   ajustar_en_lentia: { title: "Ajustar en Lentia", todo: "Corrige el pedido en Lentia para que coincida con lo devuelto." },
   lentia: { title: "Lentia no lo aceptó", todo: "Revisa el motivo, corrígelo en Lentia y vuelve a enviarlo desde aquí." },
   pago_de_prueba: { title: "Pago de prueba", todo: "No es dinero real. No prepares el pedido." },
 };
+/** Un tipo de aviso nuevo en la base se muestra igual, aunque el panel todavía no lo conozca. */
+export const alertText = (kind: string) => ALERTS[kind as AlertKind] ?? { title: "Aviso nuevo", todo: "Abre el pedido y revisa qué pasó." };
 const URGENCY = Object.keys(ALERTS) as AlertKind[];
 export const sortAlerts = (list: Alert[]) => [...list].sort((a, b) => URGENCY.indexOf(a.kind) - URGENCY.indexOf(b.kind) || a.at.localeCompare(b.at));
 export const JOB_LABEL: Record<LentiaJob["kind"], string> = { venta: "Venta", devolucion: "Devolución", anulacion: "Anulación", liberar: "Liberar reserva" };

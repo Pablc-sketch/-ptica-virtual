@@ -1,5 +1,5 @@
 import {afterEach, describe, expect, it, vi} from 'vitest';
-import {createPreference,getPayment,isTestAccount,refundPayment} from '../src/lib/mercadopago';
+import {createPreference,credentialKind,getPayment,isTestAccount,refundPayment} from '../src/lib/mercadopago';
 
 const payment = {id: 123456789, status: 'approved', external_reference: '11111111-1111-4111-8111-111111111111', transaction_amount: 28000, currency_id: 'CLP', date_last_updated: '2026-12-30T12:00:00.000-03:00'};
 const extra={statusDetail:null,refunded:0,feeClp:null,netClp:null,method:'otro',liveMode:false,approvedAt:null,updatedAt:payment.date_last_updated,expiresAt:null};
@@ -65,4 +65,10 @@ describe('cobro y devolución',()=>{
  it('no acepta una dirección de pago sin https',async()=>{vi.stubGlobal('fetch',vi.fn().mockResolvedValue(response({id:'p',init_point:'javascript:alert(1)'})));await expect(createPreference(input)).rejects.toThrow('mp_preference_body');});
  it.each([[400,'refused'],[404,'refused'],[409,'unknown'],[429,'unknown'],[500,'unknown']])('devolución: HTTP %s es %s',async(status,kind)=>{vi.stubGlobal('fetch',vi.fn().mockResolvedValue(response({},status)));expect((await refundPayment('123',1000,'k')).kind).toBe(kind);});
  it.each([[{tags:['test_user']},true],[{tags:['normal']},false],[{},false]])('solo una cuenta marcada de prueba cuenta como prueba: %j',async(me,expected)=>{vi.stubEnv('MP_ACCESS_TOKEN','x');vi.stubGlobal('fetch',vi.fn().mockResolvedValue(response(me)));expect(await isTestAccount()).toBe(expected);});
+ it('distingue por qué una credencial no sirve para probar',async()=>{
+  const kind=async(status:number,me:unknown={})=>{vi.stubEnv('MP_ACCESS_TOKEN','x');vi.stubGlobal('fetch',vi.fn().mockResolvedValue(response(me,status)));return credentialKind();};
+  expect([await kind(200,{tags:['test_user']}),await kind(200,{tags:['normal']}),await kind(401),await kind(500)]).toEqual(['prueba','no_es_de_prueba','rechazada','sin_respuesta']);
+  vi.stubGlobal('fetch',vi.fn().mockRejectedValue(new Error('red')));expect(await credentialKind()).toBe('sin_respuesta');
+  vi.stubEnv('MP_ACCESS_TOKEN','');expect(await credentialKind()).toBe('falta');
+ });
 });

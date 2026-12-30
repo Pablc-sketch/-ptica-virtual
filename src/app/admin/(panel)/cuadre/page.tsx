@@ -6,7 +6,7 @@ import { ActionForm } from "@/components/admin/action-form";
 import { code, Empty, Loading, PageHead, Panel } from "@/components/admin/ui";
 import { getAdmin } from "@/lib/admin";
 import { dateTime, PERIODS, rangeFor, shortDay } from "@/lib/admin/dates";
-import { ALERTS, cashTotals, JOB_LABEL, sortAlerts, verdict, type Verdict } from "@/lib/admin/reconcile";
+import { alertText, cashTotals, JOB_LABEL, sortAlerts, verdict, type Verdict } from "@/lib/admin/reconcile";
 import { clp } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Cuadre y avisos" };
@@ -24,10 +24,10 @@ async function Cuadre({ searchParams }: { searchParams: PageProps<"/admin/cuadre
   return (
     <>
       <Panel id="avisos" title={open.length ? `Avisos por revisar (${open.length})` : "Avisos por revisar"} note="Un aviso solo se cierra cuando lo marcas tú. Cerrarlo no mueve dinero ni cambia el pedido.">
-        {open.length ? <ul className="pn-alerts">{open.map((a) => <li key={a.id}><div><strong>{ALERTS[a.kind].title}</strong><p>{ALERTS[a.kind].todo}</p>{a.detail && <p className="pn-soft">{a.detail}</p>}<small><Order id={a.orderId} />, {dateTime(a.at)}</small></div>
+        {open.length ? <ul className="pn-alerts">{open.map((a) => <li key={a.id}><div><strong>{alertText(a.kind).title}</strong><p>{alertText(a.kind).todo}</p>{a.detail && <p className="pn-soft">{a.detail}</p>}<small><Order id={a.orderId} />, {dateTime(a.at)}</small></div>
           <ActionForm action={resolveAlert.bind(null, a.id)} label="Ya lo resolví" busy="Cerrando…" tone="quiet" /></li>)}</ul>
           : <Empty title="Sin avisos">Aquí aparecen los pagos dobles, los montos que no calzan, los reclamos y lo que Lentia no acepta.</Empty>}
-        {closed.length > 0 && <details className="pn-more"><summary>Cerrados hace poco</summary><ul className="pn-plain">{closed.map((a) => <li key={a.id}>{ALERTS[a.kind].title}, <Order id={a.orderId} /> <small>{a.resolvedAt && dateTime(a.resolvedAt)}{a.resolvedBy && `, ${a.resolvedBy}`}</small></li>)}</ul></details>}
+        {closed.length > 0 && <details className="pn-more"><summary>Cerrados hace poco</summary><ul className="pn-plain">{closed.map((a) => <li key={a.id}>{alertText(a.kind).title}, <Order id={a.orderId} /> <small>{a.resolvedAt && dateTime(a.resolvedAt)}{a.resolvedBy && `, ${a.resolvedBy}`}</small></li>)}</ul></details>}
       </Panel>
       {cash.queue.length > 0 && <Panel id="lentia" title="Pendiente en Lentia" note="Lo que aún no llega se reintenta solo. Lo que Lentia rechazó espera que lo corrijas.">
         <ul className="pn-alerts">{cash.queue.map((j) => <li key={j.id}><div><strong>{JOB_LABEL[j.kind]}</strong><p>{j.status === "revisar" ? j.error ?? "Lentia no dio detalle." : j.attempts ? `Van ${j.attempts} ${j.attempts === 1 ? "intento" : "intentos"}. ${j.error ?? ""}` : "En la cola, por enviarse."}</p><small><Order id={j.orderId} /></small></div>

@@ -6,6 +6,7 @@ import manhattan from "../../../public/models/optico-manhattan.json";
 import perla from "../../../public/models/optico-perla.json";
 import riva from "../../../public/models/sol-riva.json";
 import { parseFrameModel } from "@/lib/model3d/frame-model";
+import type { OrderRx } from "./order-rx";
 import type { LensOption, ModelJob, Movement, Order, Product, Settings, StockItem } from "./types";
 
 // DATOS INVENTADOS para la versión de prueba. Los nombres y fotos de marcos son los que ya muestra la tienda;
@@ -120,4 +121,19 @@ export function jobs(now: Date): ModelJob[] {
     ...MADE.map(([raw, p, photos], i): ModelJob => { const frame = parseFrameModel(raw)!; return { id: uuid("ffff0000", 3 + i), productId: productId(p), origin: "blender", license: "propia", status: "revision", photos: photos.map((f) => `/products/${f}.webp`), options: DEFAULT_OPTIONS, estimatedCredits: null, consumedCredits: null, progress: 100, draftUrl: frame.glbUrl, frame, sizeBytes: frame.sizeBytes, error: null, createdAt: ago(0), submittedAt: null }; }),
     { id: uuid("ffff0000", 2), productId: productId(3), origin: "fotos", license: "propia", status: "fallido", photos: ["/products/sol-brooklyn-dorado-con-cafe-frente.webp"], options: DEFAULT_OPTIONS, estimatedCredits: 35, consumedCredits: 0, progress: 0, draftUrl: null, sizeBytes: null, error: "Meshy no pudo leer las fotos. No cobró créditos.", createdAt: ago(3), submittedAt: ago(3) },
   ];
+}
+
+/** Recetas INVENTADAS para los pedidos con aumento. El primero sin pagar queda por revisar, para probar el paso completo. */
+export function recetas(list: Order[]): Map<string, OrderRx> {
+  const out = new Map<string, OrderRx>(), eye = (sph: number, cyl: number | null) => ({ sph, cyl, axis: cyl === null ? null : 90, add: null });
+  const first = list.find((o) => o.needsRx && o.lens && (o.status === "pending_payment" || o.status === "rejected"));
+  if (first) first.status = "pending_payment";
+  for (const o of list) {
+    if (!o.needsRx || !o.lens) continue;
+    const wait = o === first;
+    o.rxState = wait ? "por_revisar" : "lista";
+    out.set(o.id, { state: o.rxState, message: null, totalBeforeClp: null, openUntil: null, log: [{ action: "recibida", at: o.createdAt, who: null }],
+      items: [{ id: o.id, name: o.productName, color: o.colorName, lens: o.lens, use: "lejos", quantity: o.quantity, unitClp: o.unitClp, source: "escrita", reason: wait ? "fuera" : null, prism: false, pd: 62, hasFile: false, prescriptionId: null, od: eye(wait ? -5.25 : -1.25, -0.5), oi: eye(wait ? -4.75 : -1, null) }] });
+  }
+  return out;
 }

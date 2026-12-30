@@ -17,7 +17,8 @@ import { getPayment, isTestAccount, paymentsEnabled } from "@/lib/mercadopago";
 import { getSession } from "@/lib/session";
 import { syncPayment } from "@/lib/store-orders";
 import { createClient } from "@/lib/supabase/server";
-import { attachPrescription, claimOrder, payAgain } from "../actions";
+import { cancelOrder, claimOrder, payAgain, simulateReview } from "../actions";
+import { SendRx } from "../send-rx";
 
 // El enlace lleva la llave del pedido: no se indexa ni se comparte con otros sitios al salir de aquí.
 export const metadata: Metadata = { title: "Tu pedido", robots: { index: false, follow: false }, referrer: "no-referrer" };
@@ -25,7 +26,7 @@ const WHATSAPP = "https://wa.me/56975512281?text=";
 const NOTICE: Record<string, [string, boolean]> = {
   pago: ["No pudimos abrir Mercado Pago. No se cobró nada; inténtalo de nuevo.", true], agotado: ["El marco se agotó mientras esperaba el pago. No se cobró nada.", true],
   stock: ["No pudimos confirmar que el marco siga disponible, así que no abrimos el cobro. Inténtalo en unos minutos.", true], cerrado: ["El pago en línea no está activo en este momento.", true],
-  error: ["No pudimos completar esa acción. Inténtalo de nuevo.", true], guardado: ["Listo, el pedido quedó en tu cuenta.", false], receta: ["Listo, tu receta quedó unida a este pedido.", false],
+  error: ["No pudimos completar esa acción. Inténtalo de nuevo.", true], guardado: ["Listo, el pedido quedó en tu cuenta.", false], revision: ["Tu receta todavía está por revisar, así que no abrimos el cobro.", true],
 };
 const STEPS = ["Pago recibido", "En preparación", "En camino", "Entregado"];
 const day = (v: string | null) => (v ? new Date(v).toLocaleDateString("es-CL", { timeZone: "America/Santiago", day: "numeric", month: "long" }) : "");
@@ -47,26 +48,20 @@ async function load(id: string, token: string, paymentId: string): Promise<Order
   return applyDemoPayment(o, s === "approved" ? "approved" : s === "rejected" || s === "cancelled" ? "rejected" : "pending");
 }
 
+/** Solo cuando el pedido espera una receta: se pidió otra, o entró el pago y ya no la teníamos. */
 async function Prescription({ o, token }: { o: OrderView; token: string }) {
-  const refText = o.id.slice(0, 8).toUpperCase(), supabase = await createClient(), session = await getSession(supabase);
-  const { data: mine } = session.status === "user" && o.claimed
+  // Un pedido anterior a esta versión no tiene el detalle por par: su receta llega por WhatsApp.
+  if (!o.items.some((i) => i.kind === "receta" && i.lens && i.use)) return <p className="mt-8"><a className="btn" href={`${WHATSAPP}${encodeURIComponent(`Hola, envío la receta de mi pedido ${o.id.slice(0, 8).toUpperCase()}.`)}`}>Enviar mi receta por WhatsApp</a></p>;
+  const supabase = await createClient(), [session, info] = await Promise.all([getSession(supabase), getCheckout().info()]);
+  const { data: mine } = session.status === "user"
     ? await supabase.from("prescriptions").select("id, created_at").eq("user_id", session.user.id).neq("status", "needs_new_file").order("created_at", { ascending: false }).limit(10) : { data: null };
-  return (
-    <section className="mt-8 border-l-2 border-olive pl-5" aria-labelledby="receta-t">
-      <h2 id="receta-t" className="text-2xl">Envíanos tu receta</h2>
-      <p className="mt-1 max-w-prose text-sm text-muted">Un profesional la revisa antes de fabricar tus cristales. Solo la ven tú y el equipo autorizado.</p>
-      {mine?.length ? (
-        <form action={attachPrescription.bind(null, o.id, token)} className="mt-4 flex flex-wrap items-end gap-3">
-          <label className="min-w-60">Usar una receta de mi cuenta<select name="receta" className="field mt-1">{mine.map((r) => <option key={r.id} value={r.id}>Enviada el {day(r.created_at)}</option>)}</select></label>
-          <SubmitButton busy="Guardando…">Usar esta receta</SubmitButton>
-        </form>
-      ) : null}
-      <div className="mt-4 flex flex-wrap gap-2">
-        <Link href="/mi-cuenta#enviar" className={mine?.length ? "btn btn-ghost" : "btn"}>Subirla en mi cuenta</Link>
-        <a className="btn btn-ghost" href={`${WHATSAPP}${encodeURIComponent(`Hola, envío la receta de mi pedido ${refText}.`)}`}>Enviarla por WhatsApp</a>
-      </div>
-    </section>
-  );
+  return <SendRx id={o.id} token={token} limits={info.rxLimits} saved={(mine ?? []).map((r) => ({ id: r.id, label: `Enviada el ${day(r.created_at)}` }))}
+    pairs={o.items.flatMap((i, n) => (i.kind === "receta" && i.lens && i.use ? [{ key: String(n + 1), title: i.name, detail: [i.color, lensLabel(i.kind, i.lens, i.use)].filter(Boolean).join(". "), treatment: i.lens, use: i.use }] : []))} />;
+}
+/** Vista de prueba: lo que haría administración en el panel. */
+function DemoReview({ o, token }: { o: OrderView; token: string }) {
+  const go = (extra: number | null, label: string) => <form action={simulateReview.bind(null, o.id, token, extra)}><SubmitButton busy="Un momento…" className="btn btn-ghost w-full">{label}</SubmitButton></form>;
+  return <section className="box mt-8 max-w-md"><h2 className="text-xl">Prueba: revisa como si fueras la óptica</h2><div className="mt-3 grid gap-2">{go(0, "Confirmar el mismo precio")}{go(7000, `Subir ${clp(7000)} por par`)}{go(null, "Pedir otra receta")}</div></section>;
 }
 
 async function Claim({ o, token }: { o: OrderView; token: string }) {
@@ -80,7 +75,7 @@ async function Pedido({ params, searchParams }: PageProps<"/pedido/[id]">) {
   const { id } = await params, q = await searchParams, one = (k: string) => (typeof q[k] === "string" ? (q[k] as string) : ""), token = one("t");
   const o = isUuid(id) && /^[0-9a-f]{20,64}$/.test(token) ? await load(id, token, one("payment_id") || one("collection_id")) : null;
   if (!o) return <div role="alert" className="max-w-xl"><h1 className="text-4xl">No encontramos ese pedido</h1><p className="mt-3 text-muted">Revisa que el enlace esté completo. También puedes buscarlo en los pedidos guardados en este equipo.</p><Link href="/pedido" className="btn mt-5">Mis pedidos</Link></div>;
-  const s = describeOrder(o), step = orderStep(o), ref = id.slice(0, 8).toUpperCase(), notice = NOTICE[one("aviso")], paid = step >= 0;
+  const s = describeOrder(o), step = orderStep(o), unpaid = o.status === "pending_payment" || o.status === "rejected", ref = id.slice(0, 8).toUpperCase(), notice = NOTICE[one("aviso")], paid = step >= 0;
   return (
     <div className="grid gap-10 pb-16 lg:grid-cols-[1.4fr_1fr]">
       <div className="min-w-0">
@@ -90,16 +85,18 @@ async function Pedido({ params, searchParams }: PageProps<"/pedido/[id]">) {
         {notice && <p role={notice[1] ? "alert" : "status"} className="mt-4 border-l-2 border-olive pl-3 text-sm font-medium">{notice[0]}</p>}
         <div className="mt-5 flex flex-wrap items-end gap-3">
           {s.canPay && <form action={payAgain.bind(null, id, token)}><SubmitButton busy="Abriendo el pago…">Pagar {clp(o.total)}</SubmitButton></form>}
-          {s.canRefresh && !isDemo() && <RefreshOrder />}
+          {(s.canRefresh || o.rx_state === "por_revisar") && !isDemo() && <RefreshOrder />}
         </div>
         {paid && <ol className="mt-8 grid gap-3 border-t border-line pt-6 sm:grid-cols-4" aria-label="Avance del pedido">
           {STEPS.map((x, i) => <li key={x} aria-current={i === step ? "step" : undefined} className={`border-t-2 pt-2 text-sm ${i <= step ? "border-olive" : "border-line text-muted"}`}>
             <span className={i === step ? "font-semibold" : ""}>{i === 2 && o.shipping_method === "retiro" ? "Listo para retirar" : x}</span><span className="block text-xs text-muted">{day([o.paid_at, null, o.shipped_at, o.delivered_at][i])}</span></li>)}
         </ol>}
         {(o.carrier || o.tracking) && <p className="mt-5">Envío por <strong>{o.carrier ?? "transporte"}</strong>{o.tracking && <>, código <strong className="select-all">{o.tracking}</strong></>}.</p>}
-        {paid && step < 2 && o.needs_prescription && !o.has_prescription && !isDemo() && <Prescription o={o} token={token} />}
-        {o.has_prescription && step < 2 && <p className="mt-6 text-sm">Ya tenemos tu receta para este pedido.</p>}
+        {((unpaid && o.rx_state === "otra") || (o.status === "paid" && o.needs_prescription && !o.has_prescription)) && <Prescription o={o} token={token} />}
+        {isDemo() && unpaid && o.rx_state === "por_revisar" && <DemoReview o={o} token={token} />}
+        {paid && o.has_prescription && step < 2 && <p className="mt-6 text-sm">Ya tenemos tu receta para este pedido.</p>}
         {!isDemo() && <Claim o={o} token={token} />}
+        {unpaid && o.payment_state !== "pendiente" && <details className="mt-6 text-sm"><summary className="cursor-pointer underline">Ya no lo quiero</summary><form action={cancelOrder.bind(null, id, token)} className="mt-3"><p className="mb-3">Cancelamos el pedido{o.needs_prescription && " y borramos tu receta"}. No se cobra nada.</p><SubmitButton busy="Cancelando…" className="btn btn-ghost">Cancelar pedido</SubmitButton></form></details>}
         <p className="mt-6 text-sm"><a className="underline" href={`${WHATSAPP}${encodeURIComponent(`Hola, necesito ayuda con mi pedido ${ref}.`)}`}>Ayuda con este pedido</a></p>
         <p className="mt-2 text-xs text-muted">Guarda este enlace: con él puedes volver a ver tu pedido. No lo compartas.</p>
       </div>
@@ -107,7 +104,7 @@ async function Pedido({ params, searchParams }: PageProps<"/pedido/[id]">) {
         <ul className="divide-y divide-line border-b border-line">
           {o.items.map((i, n) => <li key={n} className="flex justify-between gap-4 pb-3 pt-3 text-sm first:pt-0"><span>{i.quantity > 1 && `${i.quantity} × `}<strong>{i.name}</strong><span className="block text-muted">{[i.color, lensLabel(i.kind, i.lens, i.use)].filter(Boolean).join(". ")}</span></span><span className="whitespace-nowrap">{clp(i.line_total)}</span></li>)}
         </ul>
-        <dl className="mt-4 grid grid-cols-[1fr_auto] gap-y-2 text-sm">
+        <dl className="mt-4 grid grid-cols-[1fr_auto] gap-x-4 gap-y-2 text-sm [&_dd]:text-right">
           <dt>Subtotal</dt><dd>{clp(o.subtotal)}</dd><dt>{o.shipping_label ?? "Entrega"}</dt><dd>{o.shipping ? clp(o.shipping) : "Sin costo"}</dd>
           <dt className="border-t border-line pt-3 text-lg font-semibold">{paid ? "Pagado" : "Total"}</dt><dd className="border-t border-line pt-3 text-lg font-semibold">{clp(o.total)}</dd>
           {o.refunded > 0 && <><dt>Devuelto</dt><dd>{clp(o.refunded)}</dd></>}

@@ -141,6 +141,25 @@ const row = (id: unknown): id is number => Number.isSafeInteger(id) && (id as nu
 export async function resolveAlert(id: number): Promise<Result> { const admin = await getAdmin(); return row(id) ? saved(await admin.resolveAlert(id)) : { error: "Ese aviso no existe." }; }
 export async function retryLentia(id: number): Promise<Result> { const admin = await getAdmin(); return row(id) ? saved(await admin.retryLentia(id)) : { error: "Ese envío no existe." }; }
 
+// ---------- Receta de un pedido ----------
+export async function confirmRx(orderId: string, expectedTotalClp: number, f: FormData): Promise<Result> {
+  const admin = await getAdmin(), prices: Record<string, number> = {};
+  if (!UUID.test(orderId) || !Number.isSafeInteger(expectedTotalClp)) return { error: "Actualiza la página y prueba otra vez." };
+  for (const [k, v] of f.entries()) if (k.startsWith("precio:") && UUID.test(k.slice(7))) {
+    const n = whole(f, k, 9_999_999);
+    if (typeof v !== "string" || !n) return { error: "Escribe el precio de cada par, en pesos." };
+    prices[k.slice(7)] = n;
+  }
+  if (f.get("confirm") !== "on") return { error: "Marca que revisaste la receta." };
+  return saved(await admin.confirmRx({ orderId, expectedTotalClp, prices }));
+}
+export async function askRx(orderId: string, f: FormData): Promise<Result> {
+  const admin = await getAdmin(), message = text(f, "message", 200);
+  if (!UUID.test(orderId)) return { error: "Pedido no válido." };
+  if (!message || message.length < 5 || message.length > 200) return { error: "Escribe qué falta, entre 5 y 200 letras." };
+  return saved(await admin.askRx(orderId, message));
+}
+
 // ---------- Portada ----------
 export async function saveContentDraft(json: string): Promise<Result> {
   const admin = await getAdmin();

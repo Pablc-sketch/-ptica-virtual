@@ -17,7 +17,7 @@ describe("portada editable", () => {
   it("explica cada problema sin tecnicismos", () => {
     const bad = checkContent(edit((c) => { c.hero.title = ""; c.hero.cta.href = "https://otro.sitio"; c.hero.slides[0].productSlug = "no-existe"; c.hero.slides[1].color = "Fucsia inventado"; c.collections[0].productSlugs = []; c.showcase.tiles[0].media!.src = "javascript:alert(1)"; }), frames);
     expect(bad).toHaveLength(6);
-    for (const w of ["Falta el título de la portada.", "El botón principal debe llevar a una página de la tienda, por ejemplo /marcos.", "Portada 1: elige un marco publicado.", "Portada 2: Sicilia no tiene el color Fucsia inventado.", "Colección 1: agrega al menos un marco.", "vitrina 1: falta la foto."]) expect(bad).toContain(w);
+    for (const w of ["Falta el título de la portada.", "El botón principal debe llevar a una página de la tienda, por ejemplo /marcos.", "Portada 1: elige un marco publicado.", "Portada 2: Riva no tiene el color Fucsia inventado.", "Colección 1: agrega al menos un marco.", "vitrina 1: falta la foto."]) expect(bad).toContain(w);
   });
   it("no deja la tienda vacía ni acepta enlaces que salgan de ella", () => {
     expect(checkContent(edit((c) => c.hero.slides.forEach((s) => { s.visible = false; })), frames)).toContain("Deja al menos un marco visible en la portada.");

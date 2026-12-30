@@ -23,8 +23,8 @@ const MORE = [
 ];
 const Icon = ({ d }: { d: string }) => <svg viewBox="0 0 24 24" aria-hidden="true"><path d={d} /></svg>;
 
-/** `over`: el encabezado va encima de la portada y toma fondo al bajar. */
-export function SiteHeader({ over = false }: { over?: boolean }) {
+/** Va encima de la portada y toma fondo al bajar; en qué páginas pasa eso lo decide estudio.css según lo que haya debajo. */
+export function SiteHeader() {
   const favs = useFavorites().length;
   const bag = useCart().reduce((n, i) => n + i.quantity, 0);
   const [open, setOpen] = useState(false);
@@ -45,7 +45,7 @@ export function SiteHeader({ over = false }: { over?: boolean }) {
   }, [open]);
 
   return (
-    <header className={`hd ${over ? "is-over" : ""} ${over && top ? "is-top" : ""}`}>
+    <header className={`hd ${top ? "is-top" : ""}`}>
       <div className="wrap">
         <Link href="/" aria-label="Óptica Global, inicio" className="hd-brand"><Brand /></Link>
         <nav aria-label="Principal">{NAV.map((n) => <Link key={n.href} href={n.href}>{n.label}</Link>)}</nav>

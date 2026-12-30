@@ -20,5 +20,5 @@ async function Table() {
   return <ul className="in-glass">{rows.map(([n, what, who, v, to]) => <li key={n}><h2>{n}</h2><p>{what}</p><p>{who}</p><b>{v ? clp(v) : "Se cotiza"}</b>{to.startsWith("/") ? <Link href={to} className="lnk">Elegir</Link> : <a href={to} className="lnk">Cotizar</a>}</li>)}</ul>;
 }
 export default function Cristales() {
-  return <Info title="Cristales y precios" intro="Precios del par completo, con marco. El envío va aparte."><Suspense fallback={<p role="status">Cargando precios…</p>}><Table /></Suspense><p className="fine">Si tu graduación es alta puede necesitar un cristal más delgado. Te avisamos el precio antes de fabricar. <Link href="/cotizar-receta" className="lnk">Calcula con tu graduación</Link></p></Info>;
+  return <Info title="Cristales y precios" intro="Precios del par completo, con marco. El envío va aparte."><Suspense fallback={<p role="status">Cargando precios…</p>}><Table /></Suspense><p className="fine">Si tu graduación es alta puede necesitar un cristal más delgado. Te damos el precio antes de cobrarte. <Link href="/cotizar-receta" className="lnk">Calcula con tu graduación</Link></p></Info>;
 }

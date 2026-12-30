@@ -148,3 +148,4 @@
 .pn-form+.pn-soft { margin-top:14px; }
 .pn-wide-field { grid-column:1/-1; }
 @media (max-width:820px) { .pn .pn-order details>summary { grid-template-columns:60px minmax(0,1fr) 44px; } .pn .pn-order .pn-thumb { grid-row:auto; } .pn .pn-order summary>:nth-child(3) { grid-column:3; grid-row:1; } }
+.pn-rx { padding:10px 0 14px; border-top:1px solid var(--line); font-size:14px; } .pn-rx:first-of-type { border-top:0; } .pn-rx table { margin:8px 0; } .pn-rx .num { text-align:right; }

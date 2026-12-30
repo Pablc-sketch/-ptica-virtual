@@ -26,13 +26,14 @@ body { font-size:16px; line-height:1.55; }
 
 /* Encabezado */
 .hd { position:sticky; top:0; z-index:30; background:var(--paper); transition:background-color .2s; }
-.hd.is-over { margin-bottom:-76px; }
-.hd.is-top { background:transparent; }
+/* Encima de la portada solo si la portada está ahí: no depende de que cargue el código. */
+.hd:has(+#contenido>.st>.hs:first-child) { margin-bottom:-76px; }
+.hd.is-top:has(+#contenido>.st>.hs:first-child) { background:transparent; }
 .hd>.wrap { display:grid; grid-template-columns:1fr auto 1fr; align-items:center; min-height:76px; gap:24px; }
 .hd nav { display:flex; gap:30px; }
 .hd>.wrap>nav a { font-size:16px; padding:12px 0; background:linear-gradient(currentColor,currentColor) 0 calc(100% - 10px)/0 1px no-repeat; transition:background-size .2s var(--out); }
 .hd>.wrap>nav a:hover { background-size:100% 1px; }
-.hd-brand { justify-self:start; }
+.hd-brand { justify-self:start; display:flex; align-items:center; min-height:44px; }
 .hd .brand-mark { color:var(--ink); }
 .hd .brand-tagline { display:none; }
 .hd-tools { justify-self:end; display:flex; }
@@ -268,7 +269,7 @@ main:not(.st)+.ft,#contenido:not(:has(.st))+.ft { margin-top:80px; }
 .ft-cols { display:grid; grid-template-columns:1fr 1fr 1fr 1.5fr; gap:32px; padding-block:40px 48px; }
 .ft-cols h2 { font-size:15px; font-weight:400; letter-spacing:0; line-height:1.5; color:#a9bdb9; margin-bottom:8px; }
 .ft-cols nav { display:grid; align-content:start; justify-items:start; }
-.ft-cols nav a { padding:7px 0; }
+.ft-cols nav a { padding:9.5px 0; }
 .ft-cols nav a:hover { text-decoration:underline; text-underline-offset:5px; }
 .ft-brand { justify-self:end; max-width:330px; }
 .ft-brand .brand-mark { width:max-content; padding:14px 16px; border-radius:var(--r); background:#fff; }
@@ -297,9 +298,10 @@ main:not(.st)+.ft,#contenido:not(:has(.st))+.ft { margin-top:80px; }
 @media (max-width:760px) {
   .wrap { width:calc(100% - 40px); }
   .hd>.wrap { min-height:66px; }
-  .hd.is-over { margin-bottom:-66px; }
+  .hd:has(+#contenido>.st>.hs:first-child) { margin-bottom:-66px; }
   .hd-acc { display:none!important; }
   .hd-tools { margin-right:-10px; }
+  .hs-current { min-height:44px; align-items:center; }
   .hs { min-height:max(620px,min(100svh,900px)); }
   .hs-stage { min-height:300px; }
   .hs-word { top:37%; font-size:min(calc(96vw/var(--em)),42vw); }
@@ -347,3 +349,6 @@ main:not(.st)+.ft,#contenido:not(:has(.st))+.ft { margin-top:80px; }
 @media (prefers-reduced-motion:reduce) {
   .hs *,.hs,.hs::before,.cu-layer.is-new,.pv *,.tl *,.co *,.sc-scene img,.mn[open] { animation:none!important; transition:none!important; }
 }
+/* Celulares angostos: el logo y los iconos caben sin empujar la página. Favoritos sigue en el menú. */
+@media (max-width:420px) { .hd>.wrap { gap:6px; } .hd-tools a,.hd-tools button { width:44px; height:44px; } }
+@media (max-width:389px) { .hd-fav { display:none!important; } }
