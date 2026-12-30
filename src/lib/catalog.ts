@@ -9,6 +9,8 @@ export type { CatalogImage, CatalogProduct } from "@/lib/catalog-types";
 
 // Marcos fuera de la tienda por su parecido con diseños de marcas registradas.
 const WITHHELD = new Set(["sol-palazzo", "sol-havana"]);
+// Con adornos en la bisagra o el puente que la óptica todavía debe decidir: se venden, pero no abren el catálogo ni van en portada.
+const LAST = new Set(["sol-leone", "sol-cannes", "sol-monaco", "sol-amalfi", "sol-pantera", "sol-sicilia"]);
 const sellable = (p: CatalogProduct) => p.images.length > 0 && !WITHHELD.has(p.slug);
 
 export const CATALOG_TAG = "catalogo";
@@ -43,7 +45,7 @@ export async function getPublishedProducts(): Promise<CatalogProduct[]> {
     .abortSignal(AbortSignal.timeout(8000))
     .overrideTypes<Row[], { merge: false }>();
   if (error) throw new Error("catalog_unavailable");
-  const seo = await getProductSeo(), at = (p: CatalogProduct) => seo[p.id]?.sort_order ?? Infinity;
+  const seo = await getProductSeo(), at = (p: CatalogProduct) => seo[p.id]?.sort_order ?? (LAST.has(p.slug) ? Infinity : Number.MAX_SAFE_INTEGER);
   return (data ?? []).map(adapt).filter(sellable).sort((a, b) => (at(a) === at(b) ? 0 : at(a) - at(b)));
 }
 
