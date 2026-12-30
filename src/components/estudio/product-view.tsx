@@ -11,6 +11,7 @@ import { clp } from "@/lib/format";
 import { track } from "@/lib/visits";
 import { FavButton } from "./fav-button";
 import { FramePhoto } from "./frame-photo";
+import { FrameSpin } from "@/components/viewer3d-spin";
 
 const Viewer3D = dynamic(() => import("@/components/viewer3d"), { ssr: false, loading: () => <p className="pv-wait" role="status">Cargando el 3D…</p> });
 
@@ -20,7 +21,7 @@ export type ViewScene = { url: string; alt: string };
 
 export function ProductView({ id, slug, name, kind, solar, colors, scenes, lenses, priceClp, initial, model, children }: {
   id: string; slug: string; name: string; kind: { label: string; href: string }; solar: boolean; colors: ViewColor[]; scenes: ViewScene[];
-  lenses: ViewLens[]; priceClp: number | null; initial: number; model: { url: string; variantId: string | null; note: string } | null; children: React.ReactNode;
+  lenses: ViewLens[]; priceClp: number | null; initial: number; model: { url: string; variantId: string | null; note: string; spin: { path: string; count: number } | null } | null; children: React.ReactNode;
 }) {
   const [n, setN] = useState(initial);
   const [lens, setLens] = useState(lenses[0]?.id ?? null);
@@ -55,7 +56,7 @@ export function ProductView({ id, slug, name, kind, solar, colors, scenes, lense
         <div className="pv-rail" ref={rail} onScroll={(e) => setSlide(Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth))} tabIndex={0} role="group" aria-label={`Fotos de ${name}`}>
           <div className="pv-main">
             {mode === "3d" && spin
-              ? <div className="pv-spin"><Viewer3D url={spin.url} onError={() => setMode("foto")} /><small>{spin.note}</small></div>
+              ? <div className="pv-spin">{spin.spin ? <FrameSpin spin={spin.spin} name={name} className="pv-turn" /> : <Viewer3D url={spin.url} onError={() => setMode("foto")} />}<small>{spin.note}</small></div>
               : <FramePhoto key={c.front.url} src={c.front.url} alt={c.front.alt} sizes="(max-width: 960px) 100vw, 64vw" priority zoom className="pv-in" />}
           </div>
           {c.back && <div className="pv-back"><FramePhoto key={c.back.url} src={c.back.url} alt={c.back.alt} sizes="(max-width: 960px) 100vw, 40vw" className="pv-in" /></div>}

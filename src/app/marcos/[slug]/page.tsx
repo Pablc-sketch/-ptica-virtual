@@ -78,7 +78,7 @@ async function Detail({ params, searchParams }: Pick<Props, "params" | "searchPa
   return (
     <>
       <ProductView id={p.id} slug={p.slug} name={name} solar={solar} colors={colors} scenes={scenes} lenses={lenses} priceClp={productPrice(p).amount} 
-        model={m ? { url: m.model.glbUrl, variantId: m.model.variantId, note: m.review ? "Modelo 3D en revisión, hecho a partir de las fotos" : "Modelo 3D referencial" } : p.modelUrl ? { url: p.modelUrl, variantId: null, note: "Modelo 3D referencial" } : null}
+        model={m ? { url: m.model.glbUrl, variantId: m.model.variantId, spin: m.model.spin ?? null, note: m.review ? "Giro referencial, hecho a partir de las fotos. Todavía en revisión." : "Giro referencial, hecho a partir de las fotos." } : p.modelUrl ? { url: p.modelUrl, variantId: null, spin: null, note: "Modelo 3D referencial" } : null}
         initial={Math.max(0, colors.findIndex((c) => c.id === color))} kind={solar ? { label: "De sol", href: "/marcos?categoria=sol" } : { label: "Ópticos", href: "/marcos" }}>
         <div className="pv-more">
           <details open><summary>El marco</summary>

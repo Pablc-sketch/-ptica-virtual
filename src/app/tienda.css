@@ -360,3 +360,7 @@
   .to-shots ul { grid-template-columns:1fr 1fr; }
 }
 .cf-from { margin-top:26px; font-size:18px; } .cf-from b { font-weight:600; }
+.pv-turn { width:100%; height:100%; }
+.pv-turn img { mix-blend-mode:multiply; padding:4% 3%; }
+.pv-turn:active { cursor:grabbing; }
+@media (max-width:960px) { .pv-spin { height:auto; aspect-ratio:1/1; } }
