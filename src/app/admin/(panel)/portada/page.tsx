@@ -16,8 +16,8 @@ async function Editor() {
   if (!start) return <Empty title="La portada todavía no está en la base">La tienda usa su portada de fábrica. Al publicar el sitio nuevo, esa portada se carga aquí y desde ahí la editas.</Empty>;
   return (
     <>
-      {/* La llave reinicia el editor solo cuando cambia la versión de partida, no en cada guardado. */}
-      <ContentEditor key={`${published?.id ?? 0}-${draft ? "b" : "p"}`} initial={start.body} published={published?.body ?? null} frames={frames} photos={photos} demo={admin.demo} savedAt={draft ? dateTime(draft.createdAt) : null} />
+      {/* La llave reinicia el editor solo cuando cambia lo publicado. Guardar un borrador no cierra lo que tenías abierto. */}
+      <ContentEditor key={published?.id ?? 0} initial={start.body} published={published?.body ?? null} frames={frames} photos={photos} demo={admin.demo} savedAt={draft ? dateTime(draft.createdAt) : null} live={published ? `A la vista: versión ${published.id}${published.publishedAt ? `, publicada el ${dateTime(published.publishedAt)}` : ""}` : null} />
       <Panel id="versiones" title="Versiones anteriores" note="Volver a una versión la publica de nuevo. La actual queda guardada aquí, así que siempre puedes deshacerlo." end={draft && <ActionForm action={discardContent} label="Descartar borrador" busy="Descartando…" tone="danger" />}>
         {published && <p className="pn-gapless"><strong>A la vista ahora:</strong> versión {published.id}{published.publishedAt ? `, desde el ${dateTime(published.publishedAt)}` : ""}.</p>}
         {history.length ? <ol className="pn-versions">{history.map((v) => { const diff = contentDiff(published?.body ?? null, v.body); return (

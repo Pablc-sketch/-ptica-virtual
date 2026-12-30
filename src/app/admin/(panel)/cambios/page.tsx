@@ -15,7 +15,7 @@ async function Log({ searchParams }: { searchParams: PageProps<"/admin/cambios">
     <>
       <nav className="pn-seg pn-tabs" aria-label="Filtrar"><Link href="/admin/cambios" aria-current={!only ? "page" : undefined}>Todo</Link>{kinds.map((k) => <Link key={k} href={`/admin/cambios?tipo=${k}`} aria-current={k === only ? "page" : undefined}>{AUDIT_LABEL[k]}</Link>)}</nav>
       <Panel id="registro" title={only ? AUDIT_LABEL[only] : "Últimos cambios"}>
-        <ol className="pn-log">{rows.map((e) => <li key={e.id}><strong>{VERB[e.action]}: {AUDIT_LABEL[e.table] ?? e.table}</strong>{e.subject && `, ${e.subject}`}
+        <ol className="pn-log">{rows.map((e) => <li key={e.id}><strong>{VERB[e.action]}: {AUDIT_LABEL[e.table] ?? e.table}</strong>{e.subject && e.subject !== AUDIT_LABEL[e.table] && `, ${e.subject}`}
           {e.changes.length > 0 && <ul className="pn-changes">{e.changes.map((c) => <li key={c.field}>{fieldLabel(c.field)}: <s>{auditValue(c.field, c.from)}</s> <b>{auditValue(c.field, c.to)}</b></li>)}</ul>}
           <small>{dateTime(e.at)}, {e.who ?? "cuenta retirada"}</small></li>)}</ol>
         {all.length === 300 && <p className="pn-soft pn-small">Se muestran los 300 más recientes.</p>}

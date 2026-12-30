@@ -40,9 +40,12 @@ function Row({ title, i, n, visible, onMove, onRemove, onVisible, children, thum
 }
 const Group = ({ title, note, open, children }: { title: string; note?: string; open?: boolean; children: ReactNode }) => <details className="pn-panel pn-group" open={open}><summary><h2>{title}</h2>{note && <span>{note}</span>}</summary><div className="pn-form">{children}</div></details>;
 
-export function ContentEditor({ initial, published, frames, photos, demo, savedAt }: { initial: SiteContent; published: SiteContent | null; frames: Pickable[]; photos: LibraryPhoto[]; demo: boolean; savedAt: string | null }) {
+export function ContentEditor({ initial, published, frames, photos, demo, savedAt, live }: { initial: SiteContent; published: SiteContent | null; frames: Pickable[]; photos: LibraryPhoto[]; demo: boolean; savedAt: string | null; live: string | null }) {
   const [c, setC] = useState(initial), [saved, setSaved] = useState(initial), [r, setR] = useState<Result>({}), [confirm, setConfirm] = useState(false), [pending, start] = useTransition();
   const [picking, setPicking] = useState<{ title: string; set: (m: Media) => void } | null>(null), dialog = useRef<HTMLDialogElement>(null);
+  const [hadDraft, setHadDraft] = useState(savedAt !== null);
+  // Al descartar el borrador, el editor vuelve a lo publicado.
+  if (hadDraft !== (savedAt !== null)) { setHadDraft(savedAt !== null); if (savedAt === null) { setC(initial); setSaved(initial); setR({}); } }
   const dirty = c !== saved, problems = useMemo(() => checkContent(c, frames), [c, frames]), changes = useMemo(() => contentDiff(published, c), [published, c]);
   const set: Set = (f) => { setR({}); setC((x) => f(x)); };
   const hero = (v: Partial<SiteContent["hero"]>) => set((x) => ({ ...x, hero: { ...x.hero, ...v } }));
@@ -135,7 +138,7 @@ export function ContentEditor({ initial, published, frames, photos, demo, savedA
       <aside className="pn-edit-side"><ContentPreview c={c} frames={frames} /></aside>
 
       <div className="pn-savebar" role="region" aria-label="Guardar y publicar">
-        <p aria-live="polite" className={r.error ? "pn-bad" : r.ok ? "pn-good" : "pn-soft"}>{r.error ?? r.ok ?? (dirty ? "Hay cambios sin guardar" : savedAt ? `Borrador del ${savedAt}` : "Sin cambios")}</p>
+        <p aria-live="polite" className={r.error ? "pn-bad" : r.ok ? "pn-good" : "pn-soft"}>{r.error ?? r.ok ?? (dirty ? "Hay cambios sin guardar" : savedAt ? `Borrador del ${savedAt}` : live ?? "Sin cambios")}</p>
         {problems.length > 0 && <details className="pn-problems"><summary>{problems.length === 1 ? "1 cosa por corregir" : `${problems.length} cosas por corregir`}</summary><ul>{problems.map((p) => <li key={p}>{p}</li>)}</ul></details>}
         <div><button type="button" className="pn-btn pn-btn-quiet" disabled={pending || !dirty} onClick={() => run(false)}>{pending ? "Guardando…" : "Guardar borrador"}</button><button type="button" className="pn-btn" disabled={pending || problems.length > 0 || !changes.length} onClick={() => setConfirm(true)}>Publicar</button></div>
       </div>
