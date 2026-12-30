@@ -6,7 +6,7 @@ import { FrameSpin } from "@/components/viewer3d-spin";
 import type { FrameModel } from "@/lib/model3d/frame-model";
 
 const Viewer = dynamic(() => import("./model-viewer"), { ssr: false, loading: () => <div className="pn-view"><p className="pn-view-msg" role="status">Abriendo el visor…</p></div> });
-const SHOTS = ["Diagonal", "Frente", "Lado"];
+const SHOTS = ["Diagonal", "Frente", "Lado", "A ras de mesa"];
 /** Dos formas de mirar el mismo modelo: el giro renderizado en Blender y el archivo 3D que se mueve libre. */
 export function ModelReview({ spin, stills = [], ...p }: { url: string; name: string; example?: boolean; spin?: FrameModel["spin"]; stills?: string[] }) {
   const studio = !!spin || stills.length > 0, [mode, setMode] = useState<"foto" | "libre">(studio ? "foto" : "libre"), [shot, setShot] = useState(0);

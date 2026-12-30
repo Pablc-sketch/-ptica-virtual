@@ -50,7 +50,7 @@ async function Cuadre({ searchParams }: { searchParams: PageProps<"/admin/cuadre
               <td><Link href={`/admin/pedidos/${r.orderId}`} prefetch={false}><strong>{code(r.orderId)}</strong></Link><small>{dateTime(r.paidAt)}</small></td>
               <td className="pn-wide"><span className={`pn-status pn-${STATE[v.state][1]}`}>{STATE[v.state][0]}</span>{v.reasons.map((x) => <small key={x}>{x}</small>)}</td>
               <td className="num" data-l="Cobrado"><strong>{clp(r.chargedClp)}</strong></td><td className="num" data-l="Devuelto">{r.refundedClp ? clp(r.refundedClp) : "Nada"}</td><td className="num" data-l="Comisión">{r.feeClp === null ? "Sin dato" : clp(r.feeClp)}</td><td className="num" data-l="Neto">{r.netClp === null ? "Sin dato" : clp(r.netClp)}</td>
-              <td className="pn-soft">{r.folio ?? (r.lentia === "revisar" ? "Rechazada" : "Pendiente")}</td>
+              <td className="pn-soft" data-l="Lentia">{r.folio ?? (r.lentia === "revisar" ? "Rechazada" : "Pendiente")}</td>
             </tr>)}</tbody></table></div> : <Empty title="Ninguno en este grupo" />}
         </Panel>
         <p className="pn-soft pn-small">El neto es lo que informa Mercado Pago después de su comisión, antes de devoluciones.</p></>}

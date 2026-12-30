@@ -1,0 +1,73 @@
+{
+ "productId": "589ca299-f27c-4360-91f4-3125bfa4f781",
+ "variantId": "3c97b86d-c5d6-4cbc-95bd-c55b85930361",
+ "glbUrl": "/models/sol-riva.glb",
+ "posterUrl": "/models/sol-riva/tres-cuartos.webp",
+ "sizeBytes": 462952,
+ "status": "borrador",
+ "accuracy": "referencial",
+ "origin": "blender",
+ "credit": null,
+ "mm": {
+  "frameWidth": 134.9,
+  "lensWidth": 50,
+  "lensHeight": 33.7,
+  "bridge": 19,
+  "temple": 142
+ },
+ "assumed": [
+  "Calibre, puente y varilla: supuestos, faltan las medidas grabadas en el marco",
+  "Ancho total y alto de la mica: calculados de la foto con esas medidas",
+  "Curva del frente y de las micas",
+  "Largo, giro y caída de las varillas",
+  "Tono exacto del cristal",
+  "Bisagras y soporte de las plaquetas"
+ ],
+ "anchors": {
+  "bridge": [
+   0,
+   0,
+   0
+  ],
+  "hingeL": [
+   0.06121,
+   -0.01258,
+   -0.01267
+  ],
+  "hingeR": [
+   -0.06119,
+   -0.01258,
+   -0.01267
+  ],
+  "earL": [
+   0.06139,
+   -0.01964,
+   -0.10105
+  ],
+  "earR": [
+   -0.06137,
+   -0.01965,
+   -0.10107
+  ]
+ },
+ "fit": {
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotationDeg": [
+   0,
+   0,
+   0
+  ],
+  "scale": 1
+ },
+ "spin": null,
+ "stills": [
+  "/models/sol-riva/tres-cuartos.webp",
+  "/models/sol-riva/frente.webp",
+  "/models/sol-riva/lado.webp",
+  "/models/sol-riva/a-ras-de-mesa.webp"
+ ]
+}

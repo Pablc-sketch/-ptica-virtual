@@ -1,0 +1,73 @@
+{
+ "productId": "4e748e5a-8355-4043-9854-126e7d100498",
+ "variantId": "06222e90-8aca-413c-b862-92433bbc20f7",
+ "glbUrl": "/models/optico-perla.glb",
+ "posterUrl": "/models/optico-perla/tres-cuartos.webp",
+ "sizeBytes": 905668,
+ "status": "borrador",
+ "accuracy": "referencial",
+ "origin": "blender",
+ "credit": null,
+ "mm": {
+  "frameWidth": 140.1,
+  "lensWidth": 50,
+  "lensHeight": 42.2,
+  "bridge": 20,
+  "temple": 142
+ },
+ "assumed": [
+  "Calibre, puente y varilla: supuestos, faltan las medidas grabadas en el marco",
+  "Ancho total y alto de la mica: calculados de la foto con esas medidas",
+  "Espesor del frente: 4,4 mm",
+  "Forma tomada de la foto del color amarillo y dibujo tomado de la foto fucsia",
+  "El dibujo nacarado es único en cada marco: el tuyo no será idéntico",
+  "Varillas y bisagras"
+ ],
+ "anchors": {
+  "bridge": [
+   0,
+   0,
+   0
+  ],
+  "hingeL": [
+   0.06235,
+   0.00647,
+   -0.00958
+  ],
+  "hingeR": [
+   -0.06235,
+   0.00647,
+   -0.00958
+  ],
+  "earL": [
+   0.06323,
+   -0.00151,
+   -0.10368
+  ],
+  "earR": [
+   -0.06326,
+   -0.00151,
+   -0.1036
+  ]
+ },
+ "fit": {
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotationDeg": [
+   0,
+   0,
+   0
+  ],
+  "scale": 1
+ },
+ "spin": null,
+ "stills": [
+  "/models/optico-perla/tres-cuartos.webp",
+  "/models/optico-perla/frente.webp",
+  "/models/optico-perla/lado.webp",
+  "/models/optico-perla/a-ras-de-mesa.webp"
+ ]
+}

@@ -21,3 +21,13 @@ def contorno(foto,tope=None):
             o=np.r_[o[:j],e,o[j:]]
         fuera=o
     return ax,fuera,mica
+def trazo(t):
+    # contorno dibujado a mano sobre la foto (mitad derecha), para fotos donde las varillas se ven detrás o el fondo no está recortado
+    from scipy.interpolate import splprep,splev
+    def suave(p,cierra=True,n=1600,s=1.2):
+        p=np.array(p,float); p=np.r_[p,p[:1]] if cierra else p; k,_=splprep(p.T,per=cierra,s=s*len(p)*.25); return np.array(splev(np.linspace(0,1,n,endpoint=not cierra),k)).T
+    ax=t["eje"]; mica=suave(t["mica"])
+    if "fuera" in t: m=suave(t["fuera"],False); m[[0,-1],0]=ax; f=np.r_[m,(m*[-1,1]+[2*ax,0])[-2:0:-1]]
+    elif "ceja" in t: f=np.array(t["ceja"],float); f=np.r_[f,(f*[-1,1]+[2*ax,0])[::-1]]
+    else: d=mica-mica.mean(0); f=mica+d/np.hypot(*d.T)[:,None]*6; f=np.r_[f,f*[-1,1]+[2*ax,0]]
+    return ax,f,mica

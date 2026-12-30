@@ -3,7 +3,7 @@ import json,pathlib,sys,numpy as np,shapely
 from scipy.ndimage import gaussian_filter1d
 from scipy.spatial import cKDTree
 from skimage.measure import marching_cubes
-from contorno import contorno
+from contorno import contorno,trazo
 RAIZ=pathlib.Path(__file__).resolve().parents[2]
 CFG=json.loads((pathlib.Path(__file__).parent/'marcos'/f'{sys.argv[1]}.json').read_text())
 MED,FR,VA=CFG['medidas'],CFG['frente'],CFG['varilla']; R=float(FR['curva']); GR=FR['espesor']; CRISTAL=FR['cristal']
@@ -13,7 +13,7 @@ def closed(c,sig,n=2400):
     t=np.linspace(0,d[-1],n,endpoint=False); cc=np.r_[c,c[:1]]
     p=np.c_[np.interp(t,d,cc[:,0]),np.interp(t,d,cc[:,1])]
     return gaussian_filter1d(p,sig,axis=0,mode='wrap')
-AX,_o,_l=contorno(FOTO,CFG.get('tope'))
+AX,_o,_l=trazo(CFG['trazo']) if 'trazo' in CFG else contorno(FOTO,CFG.get('tope'))
 # Escala: entre centros de mica hay calibre + puente. Es la única medida que se necesita para que todo calce.
 _lc=closed(_l,7); K=(MED['calibre']+MED['puente'])/(2*((_lc[:,0].min()+_lc[:,0].max())/2-AX)); YC=(_o[:,1].min()+_o[:,1].max())/2+1.5
 def mm(c): return np.c_[(c[:,0]-AX)*K,(YC-c[:,1])*K]
@@ -43,7 +43,7 @@ def front(h):
     so=sdf(O,P).reshape(X.shape); sl=sdf(L,P).reshape(X.shape); 
     sl2=sdf(Lm,P).reshape(X.shape); sl=np.minimum(sl,sl2)
     T=t[None,None,:]; X3=X[...,None]; Z3=Z[...,None]
-    side=sstep(40,66,np.abs(X))*sstep(-13,3,Z)*sstep(21.5,17,Z)            # el canto cristal asoma por el costado
+    side=(1. if CRISTAL else 0.)*sstep(40,66,np.abs(X))*sstep(-13,3,Z)*sstep(21.5,17,Z)            # el canto cristal asoma por el costado
     # capa de color: vista de frente
     top_in=sstep(4,14,Z)                           # arriba el cristal casi no se ve
     s=np.maximum(so+1.15*side,-sl+.85-.45*top_in); 
@@ -58,9 +58,9 @@ def front(h):
     # plaquetas integradas
     px=float(np.abs(L[np.abs(L[:,1]+2.4)<.6][:,0]).min())    # borde nasal de la mica
     cx,cz=px-2.2,-2.4; ca,sa=np.cos(np.radians(17)),np.sin(np.radians(17))
-    u=(np.abs(X3)-cx)*ca+(Z3-cz)*sa; w=-(np.abs(X3)-cx)*sa+(Z3-cz)*ca; y=T+1.4+.10*0
-    q=np.sqrt((u/1.7)**2+(w/6.2)**2+(y/4.0)**2); el=(q-1)*1.7
-    cry=np.maximum(smin(cry,el,1.4),-(sl[...,None]+.0)*1.0)   # no invade la mica
+    u=(np.abs(X3)-cx)*ca+(Z3-cz)*sa; w=-(np.abs(X3)-cx)*sa+(Z3-cz)*ca; pf=FR.get('plaquetas',1.); y=T+1.4*pf
+    q=np.sqrt((u/1.7)**2+(w/6.2)**2+(y/(4.0*pf))**2); el=(q-1)*1.7
+    cry=np.maximum(smin(cry,el,1.4) if pf>.4 else cry,-(sl[...,None]+.0)*1.0)   # no invade la mica
     cry=np.maximum(cry,T-lo+.015+.6*tp)
     if not CRISTAL: col=np.minimum(col,np.where(T<1.2,cry,9.)); cry=None
     return (x,z,t,col,cry)

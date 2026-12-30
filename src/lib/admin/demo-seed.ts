@@ -2,6 +2,9 @@ import { feeFor } from "./analytics";
 import type { OrderStatus } from "./order-status";
 import { DEFAULT_OPTIONS } from "./model-options";
 import riviera from "../../../public/models/cat-eye-ambar.json";
+import manhattan from "../../../public/models/optico-manhattan.json";
+import perla from "../../../public/models/optico-perla.json";
+import riva from "../../../public/models/sol-riva.json";
 import { parseFrameModel } from "@/lib/model3d/frame-model";
 import type { LensOption, ModelJob, Movement, Order, Product, Settings, StockItem } from "./types";
 
@@ -24,13 +27,15 @@ export const FRAMES: Seed[] = [
   ["Oslo", "optical", 5200, [["Negro", "#1d1d1f", null, `${O}oslo-negro.webp`, 7, 2], ["Lila translúcido", "#b9a3cf", null, `${O}oslo-lila-translucido.webp`, 2, 2]]],
   ["Bauhaus", "optical", 5600, [["Dorado", "#c9a14a", null, `${O}bauhaus-dorado.webp`, 3, 1], ["Dorado rosa", "#cf9a86", null, `${O}bauhaus-dorado-rosa.webp`, 1, 1]]],
   ["Perla", "optical", 4900, [["Cristal nacarado", "#e8e4df", null, `${O}perla-cristal-nacarado.webp`, 4, 1], ["Fucsia nacarado", "#c94f86", null, `${O}perla-fucsia-nacarado.webp`, null, 1]]],
-  ["Manhattan", "optical", null, [["Negro con plateado", "#1d1d1f", "#c3c7cb", `${O}manhattan-negro-con-plateado.webp`, null, 1]]],
+  ["Manhattan", "optical", null, [["Negro con plateado", "#1d1d1f", "#c3c7cb", `${O}manhattan-negro-con-plateado.webp`, null, 1], ["Azul noche con dorado", "#1b2347", "#c9a14a", `${O}manhattan-azul-noche-con-dorado.webp`, 3, 1]]],
   ["Kensington", "optical", 5400, [["Azul", "#2f4a78", null, `${O}kensington-azul.webp`, 2, 1]]],
   ["Riviera", "optical", 4800, []],
 ];
 const SLUG: Record<string, string> = { Riviera: "cat-eye-ambar", Brera: "cat-eye-mosaico" };
 export const SETTINGS: Settings = { lensBasico: 3000, lensAntirreflejo: 4000, lensFiltroAzul: 7000, packaging: 500, shipping: 4600, feeBp: 380, creditCap: 100, creditClp: 20 };
 const RIVIERA = parseFrameModel(riviera)!;
+/** Hechos en Blender desde las fotos de la tienda, con medidas supuestas: quedan por revisar. [marco, lugar en FRAMES, fotos] */
+const MADE = [[manhattan, 8, ["optico-manhattan-azul-noche-con-dorado", "ctx-optico-manhattan-1"]], [perla, 7, ["optico-perla-fucsia-nacarado", "optico-perla-amarillo-nacarado", "ctx-optico-perla-1"]], [riva, 0, ["sol-riva-plateado-con-celeste-frente", "sol-riva-plateado-con-celeste-posterior"]]] as const;
 const EXTRA: Record<LensOption, number> = { basico: 0, antirreflejo: 10_000, "filtro-azul": 20_000 };
 const COMUNAS: [string, string][] = [["Quilicura", "Metropolitana"], ["Maipú", "Metropolitana"], ["Santiago", "Metropolitana"], ["Puente Alto", "Metropolitana"], ["Viña del Mar", "Valparaíso"], ["Quilpué", "Valparaíso"], ["Rancagua", "O'Higgins"], ["Concepción", "Biobío"], ["La Serena", "Coquimbo"]];
 
@@ -112,6 +117,7 @@ export function jobs(now: Date): ModelJob[] {
   return [
     // Este modelo sí es de un marco de la tienda: hecho en Blender a partir de sus fotos y de sus medidas 53-16-144.
     { id: uuid("ffff0000", 1), productId: productId(10), origin: "blender", license: "propia", status: "revision", photos: ["/products/ambar.webp", "/products/tryon-ambar.webp", "/products/riviera-ambiente.webp", "/products/riviera-cerrado.webp"], options: DEFAULT_OPTIONS, estimatedCredits: null, consumedCredits: null, progress: 100, draftUrl: RIVIERA.glbUrl, frame: RIVIERA, sizeBytes: RIVIERA.sizeBytes, error: null, createdAt: ago(0), submittedAt: null },
+    ...MADE.map(([raw, p, photos], i): ModelJob => { const frame = parseFrameModel(raw)!; return { id: uuid("ffff0000", 3 + i), productId: productId(p), origin: "blender", license: "propia", status: "revision", photos: photos.map((f) => `/products/${f}.webp`), options: DEFAULT_OPTIONS, estimatedCredits: null, consumedCredits: null, progress: 100, draftUrl: frame.glbUrl, frame, sizeBytes: frame.sizeBytes, error: null, createdAt: ago(0), submittedAt: null }; }),
     { id: uuid("ffff0000", 2), productId: productId(3), origin: "fotos", license: "propia", status: "fallido", photos: ["/products/sol-brooklyn-dorado-con-cafe-frente.webp"], options: DEFAULT_OPTIONS, estimatedCredits: 35, consumedCredits: 0, progress: 0, draftUrl: null, sizeBytes: null, error: "Meshy no pudo leer las fotos. No cobró créditos.", createdAt: ago(3), submittedAt: ago(3) },
   ];
 }

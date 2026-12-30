@@ -32,8 +32,35 @@ def low(name,v,f,N,ratio,mat,uv=False):
         u=o.data.uv_layers.new(name='UVMap'); co=P/scene.S
         for l in o.data.loops: c=co[l.vertex_index]; u.data[l.index].uv=((c[0]+72)/144,(c[2]+24)/48)
     o.data.polygons.foreach_set('use_smooth',[True]*len(o.data.polygons)); o.data.normals_split_custom_set_from_vertices(N[i].tolist()); return o
-def main(out,h=.2,ratio=.05):
-    os.makedirs(os.path.dirname(out),exist_ok=True); reset()
+def piezas_glb():
+    # marcos de metal, mixtos o de pasta con dibujo: la misma geometría del render, aligerada y con materiales que entiende la web
+    import piezas as pz; m=lambda n,c,r,me=0,a=1.: _mat(n,c,r,me,a)
+    slug=geo.CFG['slug']; sol=(.0,.22,.66); M=dict(met=m('metal',(.93,.70,.44) if slug=='optico-manhattan' else (.86,.86,.85),.16,1),sil=m('silicona',(.93,.95,.96),.12,0,.42),mic=m('lens',sol if slug=='sol-riva' else (.93,.97,1.),.03,0,.80 if slug=='sol-riva' else .07)); M['bis']=M['met']; M['pas']=m('frame',(.0035,.006,.045),.10)
+    if slug=='optico-perla':
+        d=tempfile.mkdtemp(); a=pz.dibujo(d+'/frente.png'); b=pz.tira(d+'/varilla.png',a)
+        for k,f,w in(('fre',a,1024),('var',b,1024)):
+            im=Image.open(f).convert('RGB'); im=im.resize((w,round(im.height*w/im.width)),Image.LANCZOS); T=np.asarray(im).astype(float)/255; al=1-.22*T.min(-1); im=Image.fromarray((np.dstack([T,al])*255).round().astype('uint8')); g=f.replace('.png','_web.png'); im.save(g)
+            q=m('frame' if k=='fre' else 'frame_varilla',(1,1,1),.08); n,l=q.node_tree.nodes,q.node_tree.links; t=n.new('ShaderNodeTexImage'); t.image=bpy.data.images.load(g); t.extension='EXTEND' if k=='fre' else 'MIRROR'; o=[x for x in n if x.type=='BSDF_PRINCIPLED'][0]; l.new(t.outputs[0],o.inputs['Base Color']); l.new(t.outputs[1],o.inputs['Alpha']); q.surface_render_method='BLENDED'
+            e=n.new('ShaderNodeTexImage'); L=np.where(T<=.04045,T/12.92,((T+.055)/1.055)**2.4); g2=f.replace('.png','_luz.jpg'); Image.fromarray((lin2srgb(L*.12)*255).round().astype('uint8')).save(g2,quality=88); e.image=bpy.data.images.load(g2); e.extension=t.extension; l.new(e.outputs[0],o.inputs['Emission Color']); o.inputs['Emission Strength'].default_value=1; M[k]=q
+    ob=pz.ARMA[slug](M,.28); meta=dict(Aro=2600,Ceja=5200,Puente=1500,Plaqueta=700,Botón=260,Alambre=320,Varilla=3200,Casquillo=900,Talón=420,Bisagra=160,Tornillo=80,Mica=2600)
+    for o in ob:
+        base=o.name.split('.')[0]; n=sum(len(p.vertices)-2 for p in o.data.polygons); k=22000 if base=='Pasta frente' else meta.get(base,400); P0=np.array([v.co for v in o.data.vertices]); N0=np.array([v.normal for v in o.data.vertices]); us=[u.name for u in o.data.uv_layers]
+        for u in us: o.data.uv_layers.remove(o.data.uv_layers[u])
+        if n>k: q=o.modifiers.new('d','DECIMATE'); q.ratio=k/n; bpy.context.view_layer.objects.active=o; bpy.ops.object.modifier_apply(modifier='d')
+        P=np.array([v.co for v in o.data.vertices]); o.data.polygons.foreach_set('use_smooth',[True]*len(o.data.polygons))
+        if base in('Ceja','Pasta frente','Aro','Puente','Varilla'): o.data.normals_split_custom_set_from_vertices(N0[cKDTree(P0).query(P)[1]].tolist())
+        if slug=='optico-perla' and base in('Pasta frente','Varilla'):
+            uv=o.data.uv_layers.new(name='UVMap'); C=P/scene.S; W=np.c_[(C[:,0]+72)/144,(C[:,2]+24)/48] if base=='Pasta frente' else np.c_[C[:,1]/145,(C[:,2]-pz.HZ)/9+.5]
+            for l in o.data.loops: uv.data[l.index].uv=W[l.vertex_index]
+    nom=lambda o:o.name.split('.')[0]; lado=lambda o:np.mean([v.co.x for v in o.data.vertices])*1. if o.location.x==0 else o.location.x
+    T=[o for o in ob if nom(o) in('Varilla','Casquillo','Bisagra','Bisagra base','Tornillo')]; mi=[o for o in ob if nom(o)=='Mica']; parts=[o for o in ob if o not in T and o not in mi]
+    geo.ANCHO=2*max(abs(v.co.x)/scene.S for o in ob if nom(o) in('Aro','Ceja','Pasta frente','Talón','Casquillo') for v in o.data.vertices if o.location.x==0)
+    return parts,T,{('L' if lado(o)>0 else 'R'):o for o in mi}
+def _mat(n,c,r,me,a):
+    m=principled(n,c,r,me); m.use_backface_culling=True
+    if a<1: [x for x in m.node_tree.nodes if x.type=='BSDF_PRINCIPLED'][0].inputs['Alpha'].default_value=a; m.surface_render_method='BLENDED'
+    return m
+def acetato_glb(h,ratio):
     tmp=os.path.join(tempfile.mkdtemp(),'acetato.png'); texture(tmp)
     def tex(m,file,sock,alpha=False,strength=None):
         n,l=m.node_tree.nodes,m.node_tree.links; t=n.new('ShaderNodeTexImage'); t.image=bpy.data.images.load(file); b=[x for x in n if x.type=='BSDF_PRINCIPLED'][0]; l.new(t.outputs[0],b.inputs[sock]); 
@@ -51,6 +78,9 @@ def main(out,h=.2,ratio=.05):
     M=dict(oro=oro,neg=ne,laca=la,tor=oro); T=temples(M); [dec(o,.10 if o.name.startswith(('Varilla','Punta')) else .35) for o in T]
     v,f=geo.lensmesh(nr=10,nc=120); L={}
     for sg,k in((1,'L'),(-1,'R')): o=mkmesh('lens_'+k,geo.bend(v*[sg,1,1]),f if sg>0 else f[:,::-1],le); scene.fixn(o); L[k]=o
+    return parts,T,L
+def main(out,h=.2,ratio=.05):
+    os.makedirs(os.path.dirname(out),exist_ok=True); reset(); parts,T,L=piezas_glb() if 'trazo' in geo.CFG else acetato_glb(h,ratio)
     # origen: centro del puente, cara de atrás
     zb=(geo.O[np.abs(geo.O[:,0])<1][:,1]).mean(); org=np.array([0,0,zb])*scene.S
     def join(obs,name,piv):
@@ -81,7 +111,7 @@ def main(out,h=.2,ratio=.05):
 def ficha(glb,anclas):
     M=geo.MED; red=lambda v:round(float(v),1)
     url=f"/models/{geo.CFG['slug']}"
-    return dict(productId=os.environ.get('PRODUCTO',''),variantId=None,glbUrl=url+'.glb',posterUrl=None,sizeBytes=os.path.getsize(glb),status='borrador',accuracy='comprobado' if M['comprobadas'] else 'referencial',origin='blender',credit=None,
+    return dict(productId=os.environ.get('PRODUCTO',''),variantId=os.environ.get('VARIANTE') or None,glbUrl=url+'.glb',posterUrl=None,sizeBytes=os.path.getsize(glb),status='borrador',accuracy='comprobado' if M['comprobadas'] else 'referencial',origin='blender',credit=None,
         mm=dict(frameWidth=red(geo.ANCHO),lensWidth=M['calibre'],lensHeight=red(geo.ALTO_MICA),bridge=M['puente'],temple=M['varilla']),assumed=geo.CFG['supuesto'],anchors=anclas,fit=dict(offset=[0,0,0],rotationDeg=[0,0,0],scale=1),spin=None)
 if __name__=='__main__':
     out=os.path.join(os.environ.get('SALIDA','salida'),geo.CFG['slug']+'.glb'); a=main(os.path.abspath(out)); json.dump(ficha(out,a),open(out.replace('.glb','.json'),'w'),ensure_ascii=False,indent=1); print(out)

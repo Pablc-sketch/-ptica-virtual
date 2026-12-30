@@ -14,6 +14,15 @@ Si te equivocas, abre **Otros cambios** y vuelve un paso atrás con un motivo. T
 En el pedido, abre **Devolver dinero**, escribe el monto y el motivo, y confirma. No deja devolver más de lo pagado. Si devuelves todo antes de despachar, el pedido se cancela y las unidades vuelven al stock.
 Cancelar un pedido no devuelve el dinero: son dos pasos distintos.
 
+## Cuadrar los pagos y cerrar avisos
+En **Cuadre y avisos** se compara cada pedido pagado con Mercado Pago y con Lentia. Solo lo ve un administrador.
+1. Parte por **Avisos por revisar**: vienen ordenados por urgencia y cada uno dice qué hacer.
+2. Resuélvelo donde corresponde (el pedido, Mercado Pago o Lentia) y aprieta **Ya lo resolví**. Cerrar un aviso no mueve dinero.
+3. Si Lentia rechazó una venta, corrige el motivo allá y aprieta **Enviar otra vez**.
+4. En **Pedido por pedido**, filtra por **No cuadran**. Cada uno dice cuánto falta o sobra.
+
+**Espera a Lentia** es normal en un pedido recién pagado. Si sigue así al día siguiente, revísalo.
+
 ## Publicar un marco
 1. **Marcos**, crear marco: nombre, código, medidas y colores.
 2. Sube las fotos y márcalas como revisadas.

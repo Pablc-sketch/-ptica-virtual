@@ -72,11 +72,12 @@ def cristal():
     m=principled('Cristal',(1,1,1),.02,0,1); n=m.node_tree.nodes; l=m.node_tree.links
     v=n.new('ShaderNodeVolumeAbsorption'); v.inputs[0].default_value=(.80,.81,.84,1); v.inputs[1].default_value=1.6
     l.new(v.outputs[0],[x for x in n if x.type=='OUTPUT_MATERIAL'][0].inputs[1]); return m
-def mica():
+def mica():   # solo refleja la cara que mira al rayo: evita anillos entre las dos caras
     # mica orgánica con antirreflejo: casi invisible de frente, brillo suave en ángulo
     m,n,l=nodes('Mica'); o=n.new('ShaderNodeOutputMaterial'); t=n.new('ShaderNodeBsdfTransparent'); g=n.new('ShaderNodeBsdfGlossy'); x=n.new('ShaderNodeMixShader'); f=n.new('ShaderNodeFresnel'); f.inputs[0].default_value=1.33
     t.inputs[0].default_value=(.985,.992,.99,1); g.inputs[0].default_value=(.82,.9,1,1); g.inputs[1].default_value=0
-    fm=n.new('ShaderNodeMath'); fm.operation='MULTIPLY'; fm.inputs[1].default_value=.35; l.new(f.outputs[0],fm.inputs[0]); l.new(fm.outputs[0],x.inputs[0]); l.new(t.outputs[0],x.inputs[1]); l.new(g.outputs[0],x.inputs[2]); l.new(x.outputs[0],o.inputs[0]); return m
+    fm=n.new('ShaderNodeMath'); fm.operation='MULTIPLY'; fm.inputs[1].default_value=.35; l.new(f.outputs[0],fm.inputs[0])
+    ge=n.new('ShaderNodeNewGeometry'); cf=n.new('ShaderNodeMath'); cf.operation='SUBTRACT'; cf.inputs[0].default_value=1; l.new(ge.outputs['Backfacing'],cf.inputs[1]); fb=n.new('ShaderNodeMath'); fb.name='cara'; fb.operation='MULTIPLY'; l.new(fm.outputs[0],fb.inputs[0]); l.new(cf.outputs[0],fb.inputs[1]); l.new(fb.outputs[0],x.inputs[0]); l.new(t.outputs[0],x.inputs[1]); l.new(g.outputs[0],x.inputs[2]); l.new(x.outputs[0],o.inputs[0]); return m
 def build(h=.25):
     geo_run=geo.front(h); x,z,t,col,cry=geo_run; root=bpy.data.objects.new(geo.CFG['nombre'],None); bpy.context.collection.objects.link(root)
     ob=[]
@@ -141,7 +142,9 @@ SOFT=[(-8,37,95,6,15,2.5),(66,10,13,64,3.6,12),(-72,14,9,74,9,5),(20,66,60,9,7,4
 def hdri(w=1024,h=512):
     """estudio de fotografía como mapa de luz: az 0 = hacia la cámara, + = derecha"""
     az=(np.arange(w)+.5)/w*360-180; el=(np.arange(h)+.5)/h*180-90; A,E=np.meshgrid(az,el); I=np.where(E<-8,.10,.035)*np.ones_like(A)
-    for a,e,W,H,k,b in SOFT:
+    lz=geo.CFG.get('luz')
+    if lz and 'fondo' in lz: I=np.interp(E,[-90,-30,-5,8,45,90],np.array(lz['fondo'])).reshape(A.shape)   # metal: entorno con degradado, si no se ve gris y plano
+    for a,e,W,H,k,b in [(*q[:4],q[4]*m,q[5]) for q,m in zip(SOFT,(lz or {}).get('soft',[1]*5))]+[tuple(q) for q in (lz or {}).get('cajas',[])]:
         da=np.abs((A-a+180)%360-180)*np.maximum(np.cos(np.radians(E)),.2) if e<70 else 0*A; de=np.abs(E-e)
         g=lambda d,hw:1/(1+np.exp(np.clip((d-hw)/(b/4),-30,30))); I=I+k*g(da,W/2)*g(de,H/2)
     return I
@@ -165,14 +168,14 @@ def studio():
             if isinstance(v,tuple): k.inputs[q].default_value=v
             else: l.new(v,k.inputs[q])
         return k.outputs[2]
-    campo=mix(mr.outputs[0],(.34,.345,.35,1),(1,1,1,1))        # campo claro: el cristal toma bordes grises
+    g=geo.CFG.get('campo',.345); campo=mix(mr.outputs[0],(g,g,g,1),(1,1,1,1))        # campo claro: el cristal toma bordes grises
     c=mix(lp.outputs['Is Transmission Ray'],t.outputs[0],campo); c=mix(lp.outputs['Is Camera Ray'],c,(1,1,1,1)); l.new(c,bg.inputs[0])
 def pose(root,az,el,tilt=0):
     root.rotation_mode='QUATERNION'; from mathutils import Quaternion as Q
     root.rotation_quaternion=Q((1,0,0),math.radians(el))@Q((0,0,1),math.radians(-az))@Q((1,0,0),math.radians(-tilt))
 def cam(width,right=0,up=0,D=48):
     c=bpy.data.cameras.new('c'); o=bpy.data.objects.new('c',c); bpy.context.collection.objects.link(o); c.lens=36*D/width; o.location=(right,-D,up); o.rotation_euler=(math.pi/2,0,0); bpy.context.scene.camera=o; return o
-VIEWS={'foto':(-33,20,16.0,-1.9,-.1),'frente':(0,3,16.2,0,.1),'tresc':(-33,20,20.6,-3.7,.6),'lado':(-90,3,18.5,-6.9,-.1),'atras':(150,20,19,4.2,-.4)}
+VIEWS={'bajo':(-28,15,19.8,-3.0,.4),'foto':(-33,20,16.0,-1.9,-.1),'frente':(0,3,16.2,0,.1),'tresc':(-33,20,20.6,-3.7,.6),'lado':(-90,3,18.5,-6.9,-.1),'atras':(150,20,19,4.2,-.4)}
 def render(path,w,h,sp,alpha=False):
     s=bpy.context.scene; s.render.engine='CYCLES'; c=s.cycles; c.device='CPU'; c.samples=sp; c.use_denoising=True; c.denoiser='OPENIMAGEDENOISE'; c.use_adaptive_sampling=True; c.adaptive_threshold=.015
     c.max_bounces=24; c.transmission_bounces=20; c.transparent_max_bounces=24; c.glossy_bounces=6; c.volume_bounces=0; c.caustics_refractive=True; c.blur_glossy=.6; c.sample_clamp_indirect=8

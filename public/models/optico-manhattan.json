@@ -1,0 +1,73 @@
+{
+ "productId": "e897e121-cea4-4f3a-a456-eab01d3fc340",
+ "variantId": "d0523186-061c-4d03-bad1-cd1a1a3c06a2",
+ "glbUrl": "/models/optico-manhattan.glb",
+ "posterUrl": "/models/optico-manhattan/tres-cuartos.webp",
+ "sizeBytes": 604768,
+ "status": "borrador",
+ "accuracy": "referencial",
+ "origin": "blender",
+ "credit": null,
+ "mm": {
+  "frameWidth": 140.4,
+  "lensWidth": 50,
+  "lensHeight": 41.8,
+  "bridge": 20,
+  "temple": 145
+ },
+ "assumed": [
+  "Calibre, puente y varilla: supuestos, faltan las medidas grabadas en el marco",
+  "Ancho total y alto de la mica: calculados de la foto con esas medidas",
+  "Curva del frente y de las micas",
+  "Espesor de la barra de pasta: 4,1 mm",
+  "Largo y caída de las varillas; no se incluye la muesca que muestra la foto en su borde",
+  "Bisagras y soporte de las plaquetas"
+ ],
+ "anchors": {
+  "bridge": [
+   0,
+   0,
+   0
+  ],
+  "hingeL": [
+   0.06213,
+   0.01058,
+   -0.01098
+  ],
+  "hingeR": [
+   -0.06213,
+   0.01058,
+   -0.01098
+  ],
+  "earL": [
+   0.06293,
+   0.00344,
+   -0.1054
+  ],
+  "earR": [
+   -0.06291,
+   0.00344,
+   -0.10535
+  ]
+ },
+ "fit": {
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotationDeg": [
+   0,
+   0,
+   0
+  ],
+  "scale": 1
+ },
+ "spin": null,
+ "stills": [
+  "/models/optico-manhattan/tres-cuartos.webp",
+  "/models/optico-manhattan/frente.webp",
+  "/models/optico-manhattan/lado.webp",
+  "/models/optico-manhattan/a-ras-de-mesa.webp"
+ ]
+}
