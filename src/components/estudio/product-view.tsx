@@ -33,6 +33,7 @@ export function ProductView({ id, slug, name, kind, solar, colors, scenes, lense
   const router = useRouter();
   const c = colors[n];
   const spin = model && model.variantId === c.id ? model : null; // nunca se muestra el 3D de otro color
+  const spinAt = model ? colors.findIndex((k) => k.id === model.variantId) : -1;
   const total = lenses.find((l) => l.id === lens)?.totalClp ?? priceClp;
   const buy = `/comprar/${slug}?${new URLSearchParams({ ...(c.id ? { color: c.id } : {}), ...(lens ? { cristal: lens } : {}) })}`;
   // Los de sol no tienen nada más que elegir: van directo al carrito.
@@ -64,8 +65,9 @@ export function ProductView({ id, slug, name, kind, solar, colors, scenes, lense
             <figure key={s.url} className="pv-scene"><Image src={s.url} alt={s.alt} fill sizes="(max-width: 960px) 100vw, 42vw" /><figcaption>Imagen ambientada</figcaption></figure>
           ))}
         </div>
-        {slides > 1 && <p className="pv-count" aria-hidden="true">{Math.min(slide + 1, slides)} de {slides}</p>}
+        {slides > 1 && mode === "foto" && <p className="pv-count" aria-hidden="true">{Math.min(slide + 1, slides)} de {slides}</p>}
         {spin && <button type="button" className="btn-line pv-3d" aria-pressed={mode === "3d"} onClick={() => { setMode(mode === "3d" ? "foto" : "3d"); rail.current?.scrollTo({ left: 0 }); }}>{mode === "3d" ? "Ver la foto" : "Girar en 3D"}</button>}
+        {!spin && spinAt >= 0 && <button type="button" className="btn-line pv-3d" onClick={() => { pick(spinAt); setMode("3d"); }}>Girar el {colors[spinAt].name.toLowerCase()}</button>}
       </div>
 
       <div className="pv-panel">
