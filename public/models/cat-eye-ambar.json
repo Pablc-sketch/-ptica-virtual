@@ -69,5 +69,8 @@
   "/models/cat-eye-ambar/frente.webp",
   "/models/cat-eye-ambar/lado.webp"
  ],
- "spin": null
+ "spin": {
+  "path": "/models/cat-eye-ambar/giro-{n}.webp",
+  "count": 36
+ }
 }
