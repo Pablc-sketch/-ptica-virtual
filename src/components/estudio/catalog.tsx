@@ -60,6 +60,9 @@ function Shelf({ products, stock, screen = false, brk }: { products: CatalogProd
   const clear = () => { setQ(""); setF(EMPTY); setOnlyFavs(false); };
   const price = (p: CatalogProduct) => { if (!screen) return productPrice(p).text; const n = screenPairPrice(p); return n ? `Desde ${clp(n)}` : "Precio por confirmar"; };
 
+  const none = onlyFavs && !favs.length ? ["Todavía no guardas ninguno", "Toca el corazón de un marco y lo encuentras aquí."]
+    : q.trim() ? [`No tenemos marcos para «${q.trim()}»`, active.length || onlyFavs ? "Saca un filtro o prueba con otro nombre o color." : "Prueba con otro nombre o color."] : ["Ningún marco calza con esos filtros", "Saca uno y aparecen más."];
+
   if (!products.length) return <div className="wrap ct-none"><h2>Estamos preparando el catálogo</h2><p>Todavía no hay marcos publicados. Escríbenos y te mostramos lo que tenemos.</p><a href="https://wa.me/56975512281" className="btn-solid">Escribir por WhatsApp</a></div>;
   return (
     <section className="wrap ct" aria-label="Marcos">
@@ -90,7 +93,7 @@ function Shelf({ products, stock, screen = false, brk }: { products: CatalogProd
         {dirty && <button type="button" className="lnk" onClick={clear}>Limpiar</button>}
       </p>
       {list.length === 0 ? (
-        <div className="ct-none"><h2>{onlyFavs && !favs.length ? "Todavía no guardas ninguno" : "Nada con esa combinación"}</h2><p>{onlyFavs && !favs.length ? "Toca el corazón de un marco y lo encuentras aquí." : "Prueba sacando un filtro o buscando otro color."}</p><button type="button" className="btn-solid" onClick={clear}>Ver todos</button></div>
+        <div className="ct-none"><h2>{none[0]}</h2><p>{none[1]}</p><button type="button" className="btn-solid" onClick={clear}>Ver todos los marcos</button></div>
       ) : (
         <div className="ct-grid">
           {list.map((p, i) => [

@@ -25,7 +25,7 @@ async function Collection({ params }: Pick<Props, "params">) {
   return (
     <>
       <header className="cl-head">
-        <Image src={c.cover.src} alt={c.cover.alt} fill priority sizes="100vw" style={{ objectPosition: `${c.cover.focal[0]}% ${c.cover.focal[1]}%` }} />
+        <Image src={c.cover.src} alt={c.cover.alt} fill priority sizes="(max-width: 620px) 280vw, 100vw" style={{ objectPosition: `${c.cover.focal[0]}% ${c.cover.focal[1]}%` }} />
         <div className="wrap"><h1>{c.title}</h1><p>{c.text}</p></div>
         {c.cover.staged && <small>Imagen ambientada</small>}
       </header>

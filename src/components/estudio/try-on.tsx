@@ -65,7 +65,7 @@ export function TryOn({ frames, initial, prices }: { frames: TryOnFrame[]; initi
           {on && s.hint && <p role="status" className="to-hint">{HINT[s.hint]}</p>}
           {on && <div className="to-tools">
             <button type="button" onClick={() => engine.current?.close()}>{live ? "Apagar la cámara" : "Quitar la foto"}</button>
-            <button type="button" className="to-snap" onClick={() => void snap()} aria-label="Guardar esta vista para comparar"><i /></button>
+            <button type="button" className="to-snap" onClick={() => void snap()} aria-label="Comparar: guarda esta vista aquí abajo"><i />Comparar</button>
             <button type="button" aria-pressed={mirror} onClick={() => setMirror((v) => !v)}>{mirror ? "Ver sin espejo" : "Ver como espejo"}</button>
           </div>}
         </div>

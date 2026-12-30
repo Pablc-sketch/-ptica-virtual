@@ -25,12 +25,16 @@ export function useQuote() {
 
 const STOCK_TEXT: Record<string, string> = { sin_dato: "Confirmamos disponibilidad antes de que pagues.", ultimas: "Últimas unidades.", en_stock: "Disponible.", por_encargo: "Se prepara a pedido.", agotado: "" };
 
+export function CartHeading() {
+  const empty = !useCart().length;
+  return <div className="page-heading"><div><h1>{empty ? "Tu carrito está vacío" : "Tu carrito"}</h1></div>{!empty && <p className="heading-note">Revisa el color y los cristales de cada lente antes de seguir.</p>}</div>;
+}
+
 export function CartView() {
   const { items, quote, fresh, retry } = useQuote();
   if (!items.length) return (
-    <div className="max-w-xl py-4">
-      <h2 className="text-3xl">Tu carrito está vacío</h2>
-      <p className="mt-3 text-muted">Elige un marco, el color y tus cristales. Los guardamos aquí mientras decides.</p>
+    <div className="max-w-xl pb-4">
+      <p className="text-muted">Elige un marco, el color y tus cristales. Los guardamos aquí mientras decides.</p>
       <Link href="/marcos" className="btn mt-6">Ver marcos</Link>
     </div>
   );

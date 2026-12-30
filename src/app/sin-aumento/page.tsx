@@ -20,7 +20,7 @@ export default function Page() {
   return (
     <main className="st">
       <header className="cl-head">
-        <Image src="/products/ctx-optico-oslo-1.webp" alt="Marco Oslo negro sobre un escritorio, junto a un computador" fill priority sizes="100vw" style={{ objectPosition: "50% 55%" }} />
+        <Image src="/products/ctx-optico-oslo-1.webp" alt="Marco Oslo negro sobre un escritorio, junto a un computador" fill priority sizes="(max-width: 620px) 280vw, 100vw" style={{ objectPosition: "50% 55%" }} />
         <div className="wrap"><h1>Todo el día frente a la pantalla</h1><p>Filtro azul, sin aumento y sin receta. El par completo desde <Price />.</p></div>
         <small>Imagen ambientada</small>
       </header>
