@@ -34,6 +34,8 @@ Rama `integracion`. Une el rediseño de la tienda, el probador, `compras-lentia`
 | `bash scripts/probar-compras.sh` | 134 de base pasan. La parte de Lentia se probó en su rama |
 | `bash scripts/probar-migracion-panel.sh` | Pasa completa |
 | `npx tsc --noEmit`, `npx eslint .`, `npm audit` | Sin errores ni vulnerabilidades conocidas |
+| 41 pantallas a 320, 360, 375 y 390 px, con carrito, filtros, menú, búsqueda vacía, pago sin datos y páginas que no existen | Nada se sale de la pantalla; contraste, títulos y tamaño de botones medidos |
+| Probador en un equipo sin gráficos 3D | Ubica la cara en una foto nueva y en los tres ejemplos |
 | Probador en un PC con tarjeta gráfica | Tres rostros de ejemplo, caras giradas y un video simulado: 28 cuadros por segundo. Se probó también perder los gráficos 3D y apagar la cámara |
 
 **Sin probar:** una cámara real con una persona, iPhone y Android físicos, un pago con credenciales de prueba de Mercado Pago y las migraciones en la base real.
