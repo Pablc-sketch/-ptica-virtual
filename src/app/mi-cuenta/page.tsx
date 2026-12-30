@@ -11,6 +11,8 @@ import { formatAddress } from "@/lib/addresses";
 import { PrescriptionUpload } from "@/components/prescription-upload";
 import { OpenPrescriptionButton } from "@/components/open-prescription-button";
 import Link from "next/link";
+import { clp } from "@/lib/format";
+import { describeOrder } from "@/lib/checkout/order-view";
 import {parsePrescriptionContext,accountReturnPath,type PrescriptionContext} from '@/lib/prescription-context';
 
 export const metadata: Metadata = { title: "Mi cuenta", robots: { index: false } };
@@ -83,6 +85,8 @@ async function Account({ userId, email, query }: { userId: string; email: string
   if(replacementContextRow){const original=parsePrescriptionContext(replacementContextRow);const product=Array.isArray(replacementContextRow.products)?replacementContextRow.products[0]:replacementContextRow.products;if(original&&product)opticalContext={...original,productName:product.name};}
   else if(query.marco){const {data:p}=await supabase.from('products').select('id,name').eq('slug',query.marco).eq('status','published').maybeSingle();if(p){const parsed=parsePrescriptionContext({product_id:p.id,requested_treatment:query.tratamiento,requested_use:query.uso,requested_family:query.tipo});if(parsed)opticalContext={...parsed,productName:p.name};}}
   return (
+    <>
+    <Suspense fallback={null}><Orders userId={userId} /></Suspense>
     <div className="grid gap-10 lg:grid-cols-2">
       <section aria-labelledby="enviar">
         <p className="mb-4 text-sm text-muted">Sesión iniciada como <strong>{email}</strong>.</p>
@@ -158,6 +162,29 @@ async function Account({ userId, email, query }: { userId: string; email: string
         </section>
       </section>
     </div>
+    </>
+  );
+}
+
+// Consulta aparte: si las compras no cargan, las recetas y direcciones siguen disponibles.
+async function Orders({ userId }: { userId: string }) {
+  const { data, error } = await (await createClient()).from("store_orders")
+    .select("id, access_token, status, payment_state, cancel_reason, total_clp, refunded_clp, shipping_method, needs_prescription, prescription_id, product_name, created_at")
+    .eq("user_id", userId).order("created_at", { ascending: false }).limit(30);
+  if (error) return error.code === "42703" ? null : <p role="alert" className="mb-10 text-sm">No pudimos cargar tus pedidos. Recarga la página para intentarlo de nuevo.</p>;
+  if (!data?.length) return null;
+  return (
+    <section id="pedidos" aria-labelledby="pedidos-t" className="mb-12">
+      <h2 id="pedidos-t" className="mb-3 text-2xl">Mis pedidos</h2>
+      <ul className="divide-y divide-line border-y border-line">
+        {data.map((o) => (
+          <li key={o.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+            <span><strong>{o.product_name}</strong> · {clp(o.total_clp)}<span className="block text-sm text-muted">{describeOrder({ ...o, total: o.total_clp, refunded: o.refunded_clp, has_prescription: !!o.prescription_id }).title} · {new Date(o.created_at).toLocaleDateString("es-CL", { timeZone: "America/Santiago" })}</span></span>
+            <Link className="btn btn-ghost" href={`/pedido/${o.id}?t=${o.access_token}`}>Ver pedido</Link>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 

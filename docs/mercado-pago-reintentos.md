@@ -1,5 +1,7 @@
 # Confirmación fiable de pagos
 
+> Reemplazado en parte por [compras-y-pagos.md](compras-y-pagos.md), que describe el flujo actual.
+
 El webhook solo debe confirmar la recepción cuando pudo consultar el pago y guardar el resultado, o cuando comprobó que el evento no corresponde a una compra de la tienda.
 
 ## Comportamiento
