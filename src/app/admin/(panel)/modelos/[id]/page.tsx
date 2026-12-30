@@ -39,16 +39,17 @@ async function Job({ params }: { params: PageProps<"/admin/modelos/[id]">["param
           <ModelReview url={j.draftUrl} name={name} example={example} spin={j.frame?.spin} stills={j.frame?.stills} />
           {!example && photos.length > 0 && <div className="pn-refs">{photos.map((src, i) => <figure key={src}>
             {/* eslint-disable-next-line @next/next/no-img-element -- enlace privado y temporal */}
-            <img src={src} alt="" /><figcaption>{j.origin === "blender" ? `Foto real ${i + 1}` : PHOTO_SLOTS[i]?.label ?? "Foto"}</figcaption></figure>)}</div>}
+            <img src={src} alt="" /><figcaption>{j.origin === "blender" ? `Foto de la tienda ${i + 1}` : PHOTO_SLOTS[i]?.label ?? "Foto"}</figcaption></figure>)}</div>}
         </Panel>
         <Panel id="revision" title={j.status === "revision" ? "Compáralo con el marco real" : JOB_LABEL[j.status]} note={j.status === "revision" ? "Tenlo en la mano. Si algo no calza, recházalo." : undefined}>
           {j.status === "revision" ? <>
             <ActionForm action={reviewModelJob.bind(null, j.id, true)} label="Aprobar para la tienda">{REVIEW_CHECKS.map((c) => <label key={c.key} className="pn-check"><input type="checkbox" name={c.key} required />{c.label}</label>)}
-              <p className="pn-soft pn-small">Se publica como modelo referencial.{j.license === "cc-by-meshy" ? " Hay que nombrar a Meshy junto a él." : ""}{p?.model ? " Reemplaza al que está en la tienda." : ""}</p></ActionForm>
+              {f && !f.assumed.length && <label className="pn-check"><input type="checkbox" name="checked" />Comparé forma y medidas con el marco en la mano: puede usarse en el probador</label>}
+              <p className="pn-soft pn-small">{f && !f.assumed.length ? "Sin esa última marca queda como referencial." : "Se publica como modelo referencial y no entra al probador."}{j.license === "cc-by-meshy" ? " Hay que nombrar a Meshy junto a él." : ""}{p?.model ? " Reemplaza al que está en la tienda." : ""}</p></ActionForm>
             <div className="pn-moves"><ActionForm action={reviewModelJob.bind(null, j.id, false)} label="Rechazar" tone="danger" /></div></>
             : <p>{j.status === "aprobado" ? "Ya puede verse en la ficha del marco." : "No se verá en la tienda."}</p>}
           {f && <><h3 className="pn-h3">Medidas</h3><dl className="pn-mm">{(Object.keys(MM_LABEL) as (keyof typeof MM_LABEL)[]).map((k) => <div key={k}><dt>{MM_LABEL[k]}</dt><dd>{f.mm[k].toLocaleString("es-CL")} mm</dd></div>)}</dl>
-            <h3 className="pn-h3">Supuesto, por revisar con el marco en la mano</h3><ul className="pn-list">{f.assumed.map((a) => <li key={a}>{a}</li>)}</ul></>}
+            {f.assumed.length > 0 && <><h3 className="pn-h3">Supuesto, por revisar con el marco en la mano</h3><ul className="pn-list">{f.assumed.map((a) => <li key={a}>{a}</li>)}</ul></>}</>}
           {j.sizeBytes !== null && <p className={`pn-small ${j.sizeBytes > GLB_HEAVY_BYTES ? "pn-bad" : "pn-soft"}`}>Pesa {megabytes(j.sizeBytes)}.{j.sizeBytes > GLB_HEAVY_BYTES ? " Demorará en abrir con datos móviles; prueba con textura normal." : ""}</p>}
         </Panel></div>}
     </>

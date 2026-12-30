@@ -38,6 +38,7 @@ export function products(): Product[] {
   return FRAMES.map(([name, use, cost, colors], i) => ({
     id: productId(i), slug: SLUG[name] ?? `${use === "solar" ? "sol" : "optico"}-${name.toLowerCase()}`, name, use, status: "published", isSample: true, pairPriceClp: 28_000, framePriceClp: null, frameCostClp: cost,
     image: colors[0]?.[3] ?? "/products/ambar.webp", model: null,
+    mm: name === "Riviera" ? { lensWidth: 53, bridge: 16, temple: 144 } : { lensWidth: null, bridge: null, temple: null },
     variants: colors.map(([n, hex, hex2, image], v) => ({ id: variantId(i, v), name: n, hex, hex2, image })),
   }));
 }

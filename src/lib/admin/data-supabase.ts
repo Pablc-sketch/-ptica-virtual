@@ -1,12 +1,18 @@
 import type { PostgrestError, SupabaseClient } from "@supabase/supabase-js";
-import { requireAdmin } from "@/lib/auth";
+import { requireStaff } from "./staff";
+import { parseFrameModel, type FrameModel } from "@/lib/model3d/frame-model";
+import { parseContent, type ContentVersion } from "./content";
+import type { EventKind } from "./funnel";
 import { publicStorageUrl } from "@/lib/catalog-adapt";
 import { friendly, isMissingMigration, MissingMigration } from "./errors";
 import { GLB_MAX_BYTES, inspectGlb } from "./glb";
+import { type FrameSheet, readGlb, WIDTH_TOLERANCE, widthGap } from "@/lib/model3d/glb-tools";
 import { createTask, downloadGlb, getBalance, getTask, meshyConnected } from "./meshy";
 import { estimateCredits, parseOptions, type ModelJobStatus } from "./model-options";
 import { dayKey } from "./dates";
-import type { AdminData, LensOption, ModelJob, ModelLicense, MovementKind, Order, OrderCosts, OrderEvent, Product, Result, Settings, StockResult } from "./types";
+import { refundOrder } from "./refund-bridge";
+import { REFUND_ERROR, type Refund } from "./refunds";
+import type { AdminData, LensOption, ModelJob, ModelLicense, ModelOrigin, MovementKind, Order, OrderCosts, OrderEvent, Product, Result, Settings, StockResult } from "./types";
 import type { OrderStatus } from "./order-status";
 
 const WORK = "modelos-trabajo", PAGE = 1000;
@@ -38,12 +44,12 @@ function toOrder(r: OrderRow): Order {
   };
 }
 type JobRow = {
-  id: string; product_id: string; origin: "fotos" | "archivo"; license: ModelLicense; status: ModelJobStatus; photo_paths: string[]; options: unknown; estimated_credits: number | null; consumed_credits: number | null;
+  id: string; product_id: string; origin: ModelOrigin; frame: unknown; license: ModelLicense; status: ModelJobStatus; photo_paths: string[]; options: unknown; estimated_credits: number | null; consumed_credits: number | null;
   provider_task_id: string | null; progress: number; draft_path: string | null; size_bytes: number | null; error: string | null; created_at: string; submitted_at: string | null;
 };
 
 export async function supabaseData(): Promise<AdminData> {
-  const { supabase } = await requireAdmin();
+  const { supabase, user, role } = await requireStaff();
   const db = supabase as SupabaseClient;
 
   const sign = async (paths: string[], seconds: number) => {
@@ -51,8 +57,9 @@ export async function supabaseData(): Promise<AdminData> {
     const { data } = await db.storage.from(WORK).createSignedUrls(paths, seconds);
     return new Map((data ?? []).flatMap((x) => (x.path && x.signedUrl ? [[x.path, x.signedUrl] as const] : [])));
   };
+  const frameOf = (r: JobRow, urls: Map<string, string>): FrameModel | null => { const url = r.draft_path ? urls.get(r.draft_path) : null; return r.frame && url ? parseFrameModel({ ...(r.frame as object), productId: r.product_id, glbUrl: url, sizeBytes: r.size_bytes ?? 0 }) : null; };
   const toJob = (r: JobRow, urls: Map<string, string>): ModelJob => ({
-    id: r.id, productId: r.product_id, origin: r.origin, license: r.license, status: r.status, photos: r.photo_paths.map((p) => urls.get(p) ?? ""), options: parseOptions(r.options),
+    id: r.id, productId: r.product_id, origin: r.origin, license: r.license, status: r.status, frame: frameOf(r, urls), photos: r.photo_paths.map((p) => urls.get(p) ?? ""), options: parseOptions(r.options),
     estimatedCredits: r.estimated_credits, consumedCredits: r.consumed_credits, progress: r.progress, draftUrl: r.draft_path ? urls.get(r.draft_path) ?? null : null,
     sizeBytes: r.size_bytes, error: r.error, createdAt: r.created_at, submittedAt: r.submitted_at,
   });
@@ -65,8 +72,49 @@ export async function supabaseData(): Promise<AdminData> {
   };
   const setJob = (id: string, status: ModelJobStatus, v: Record<string, unknown>) => db.from("model_jobs").update(v).eq("id", id).eq("status", status);
 
-  return {
-    demo: false,
+  const staff = async () => new Map((role === "admin" ? must(await db.rpc("admin_list_staff")) as { id: string; email: string; full_name: string | null }[] : []).map((m) => [m.id, m.full_name ?? m.email]));
+
+  const data: AdminData = {
+    demo: false, role,
+    async money(orderId) {
+      const none = { ready: false, payments: [], refunds: [] };
+      if (role !== "admin") return none;
+      const [p, r] = await Promise.all([db.from("store_payments").select("mp_payment_id, amount_clp, refunded_clp").eq("order_id", orderId).eq("status", "approved"), db.from("store_refunds").select("id, mp_payment_id, amount_clp, reason, status, created_at").eq("order_id", orderId).order("created_at")]);
+      if (isMissingMigration(p.error?.code) || isMissingMigration(r.error?.code)) return none; // la compra con pagos registrados llega con su propia migración
+      return { ready: refundOrder !== null, payments: must(p).map((x) => ({ id: x.mp_payment_id, amountClp: x.amount_clp, refundedClp: x.refunded_clp })), refunds: must(r).map((x) => ({ id: x.id, paymentId: x.mp_payment_id, amountClp: x.amount_clp, reason: x.reason, status: x.status as Refund["status"], at: x.created_at })) };
+    },
+    async refund(i) {
+      if (role !== "admin") return { error: REFUND_ERROR.not_admin };
+      if (!refundOrder) return { error: REFUND_ERROR.unavailable };
+      const r = await refundOrder(i);
+      return r.ok ? { ok: r.status === "aprobada" ? "Dinero devuelto" : "Devolución enviada a Mercado Pago" } : { error: REFUND_ERROR[r.reason] };
+    },
+    async content() {
+      const rows = must(await db.from("site_content").select("id, status, body, created_by, created_at, updated_at, published_at").order("id", { ascending: false }).limit(30));
+      const names = await staff();
+      const all = rows.flatMap((r): ContentVersion[] => { const body = parseContent(r.body); return body ? [{ id: r.id, status: r.status, body, createdAt: r.updated_at, publishedAt: r.published_at, by: names.get(r.created_by) ?? null }] : []; });
+      return { published: all.find((v) => v.status === "publicado") ?? null, draft: all.find((v) => v.status === "borrador") ?? null, history: all.filter((v) => v.status === "anterior").slice(0, 20) };
+    },
+    async pickable() { return (await data.products()).filter((p) => p.status === "published").map((p) => ({ slug: p.slug, name: p.name, image: p.image, priceClp: p.pairPriceClp, colors: p.variants.map((v) => ({ name: v.name, image: v.image })) })); },
+    async library() {
+      type Row = { path: string; alt: string | null; kind: string; products: { name: string } | { name: string }[] | null };
+      return must(await db.from("product_images").select("path, alt, kind, products(name)").order("position").limit(600).overrideTypes<Row[], { merge: false }>())
+        .map((r) => ({ src: publicStorageUrl("product-images", r.path), alt: r.alt ?? "", staged: /^imagen ambientada/i.test(r.alt ?? ""), frame: one(r.products)?.name ?? "Marco" }));
+    },
+    async saveDraft(body) { const { error } = await db.rpc("admin_save_content", { p_body: body }); return done(error, "Borrador guardado"); },
+    async publishDraft() { const { error } = await db.rpc("admin_publish_content", { p_version: null }); return done(error, "Publicado en la tienda"); },
+    async discardDraft() { const { error } = await db.rpc("admin_discard_content"); return done(error, "Borrador descartado"); },
+    async restoreContent(id) { const { error } = await db.rpc("admin_publish_content", { p_version: id }); return done(error, `Se volvió a la versión ${id}`); },
+    async seo() { return must(await db.from("product_seo").select("product_id, title, description, sort_order, tags").limit(1000)).map((r) => ({ productId: r.product_id, title: r.title, description: r.description, sortOrder: r.sort_order, tags: r.tags })); },
+    async saveSeo(id, i) { const { error } = await db.from("product_seo").upsert({ product_id: id, title: i.title, description: i.description, sort_order: i.sortOrder, tags: i.tags }); return done(error, "Guardado"); },
+    async members() { return (must(await db.rpc("admin_list_staff")) as { id: string; email: string; full_name: string | null; role: "admin" | "ventas"; created_at: string }[]).map((m) => ({ id: m.id, email: m.email, name: m.full_name, role: m.role, since: m.created_at, you: m.id === user.id })); },
+    async setRole(email, r) { const { error } = await db.rpc("admin_set_role", { p_email: email, p_role: r }); return done(error, "Permiso actualizado"); },
+    async audit(limit = 100) {
+      const rows = must(await db.from("admin_audit").select("id, at, actor_id, table_name, action, subject, changes").order("id", { ascending: false }).limit(limit));
+      const names = await staff();
+      return rows.map((r) => ({ id: r.id, at: r.at, who: names.get(r.actor_id) ?? null, table: r.table_name, action: r.action, subject: r.subject ?? "", changes: r.changes }));
+    },
+    async events(from, to) { return (must(await db.rpc("admin_visits", { p_from: from, p_to: to })) as { day: string; kind: string; product_id: string | null; people: number }[]).map((r) => ({ day: r.day, kind: r.kind as EventKind, productId: r.product_id, people: Number(r.people) })); },
     async orders(since) {
       const out: Order[] = [];
       for (let from = 0; ; from += PAGE) {
@@ -94,16 +142,16 @@ export async function supabaseData(): Promise<AdminData> {
     },
     async products() {
       type Row = {
-        id: string; slug: string; name: string; status: Product["status"]; use: Product["use"]; is_sample: boolean; pair_base_price_clp: number | null; price_clp: number | null;
+        id: string; slug: string; name: string; status: Product["status"]; use: Product["use"]; is_sample: boolean; pair_base_price_clp: number | null; price_clp: number | null; lens_width_mm: number | null; bridge_mm: number | null; temple_mm: number | null;
         product_images: { path: string; position: number; variant_id: string | null; view: string }[]; product_variants: { id: string; color_name: string; color_hex: string; color_hex_2: string | null; position: number }[];
-        product_models: { glb_path: string; verified: boolean; origin: "fotos" | "archivo"; license: ModelLicense; size_bytes: number | null } | null; product_costs: { frame_cost_clp: number } | null;
+        product_models: { glb_path: string; verified: boolean; variant_id: string | null; origin: ModelOrigin; license: ModelLicense; size_bytes: number | null }[] | null; product_costs: { frame_cost_clp: number } | null;
       };
-      const rows = must(await db.from("products").select("id, slug, name, status, use, is_sample, pair_base_price_clp, price_clp, product_images(path, position, variant_id, view), product_variants(id, color_name, color_hex, color_hex_2, position), product_models(glb_path, verified, origin, license, size_bytes), product_costs(frame_cost_clp)").order("name").limit(1000).overrideTypes<Row[], { merge: false }>());
+      const rows = must(await db.from("products").select("id, slug, name, status, use, is_sample, pair_base_price_clp, price_clp, product_images(path, position, variant_id, view), lens_width_mm, bridge_mm, temple_mm, product_variants(id, color_name, color_hex, color_hex_2, position), product_models(glb_path, verified, variant_id, origin, license, size_bytes), product_costs(frame_cost_clp)").order("name").limit(1000).overrideTypes<Row[], { merge: false }>());
       return rows.map((r): Product => {
         const imgs = [...r.product_images].sort((a, b) => a.position - b.position), img = (v: string | null) => { const i = imgs.find((x) => (v ? x.variant_id === v : true) && x.view === "front"); return i ? publicStorageUrl("product-images", i.path) : null; };
-        const m = one(r.product_models), c = one(r.product_costs);
+        const list = r.product_models ?? [], m = list.find((x) => x.verified) ?? list[0] ?? null, c = one(r.product_costs);
         return {
-          id: r.id, slug: r.slug, name: r.name, status: r.status, use: r.use, isSample: r.is_sample, pairPriceClp: r.pair_base_price_clp, framePriceClp: r.price_clp, frameCostClp: c?.frame_cost_clp ?? null, image: img(null),
+          id: r.id, slug: r.slug, name: r.name, status: r.status, use: r.use, isSample: r.is_sample, pairPriceClp: r.pair_base_price_clp, framePriceClp: r.price_clp, frameCostClp: c?.frame_cost_clp ?? null, image: img(null), mm: { lensWidth: r.lens_width_mm, bridge: r.bridge_mm, temple: r.temple_mm },
           variants: [...r.product_variants].sort((a, b) => a.position - b.position).map((v) => ({ id: v.id, name: v.color_name, hex: v.color_hex, hex2: v.color_hex_2, image: img(v.id) })),
           model: m ? { verified: m.verified, url: publicStorageUrl("product-models", m.glb_path), origin: m.origin, license: m.license, sizeBytes: m.size_bytes } : null,
         };
@@ -159,17 +207,20 @@ export async function supabaseData(): Promise<AdminData> {
     },
 
     async createJob(i) {
-      if (i.origin === "archivo") {
+      if (i.origin !== "fotos") {
         // El archivo ya está en el bucket privado: se valida en el servidor antes de poder aprobarlo.
         const { data, error } = await db.storage.from(WORK).download(i.draftPath ?? "");
         if (error || !data || data.size > GLB_MAX_BYTES) return { error: "No se pudo leer el modelo subido." };
-        try { inspectGlb(new Uint8Array(await data.arrayBuffer())); } catch (e) { await db.storage.from(WORK).remove([i.draftPath!]); return { error: e instanceof Error ? e.message : "El modelo está dañado." }; }
+        try {
+          const bytes = new Uint8Array(await data.arrayBuffer()); inspectGlb(bytes);
+          if (i.frame && Math.abs(widthGap(readGlb(bytes).json, i.frame.mm)) > WIDTH_TOLERANCE) throw new Error("El ancho del archivo no calza con el ancho total que escribiste.");
+        } catch (e) { await db.storage.from(WORK).remove([i.draftPath!]); return { error: e instanceof Error ? e.message : "El modelo está dañado." }; }
       }
       const { error } = await db.from("model_jobs").insert({
-        id: i.id, product_id: i.productId, origin: i.origin, license: i.license, options: i.options, photo_paths: i.photos, draft_path: i.draftPath, size_bytes: i.sizeBytes,
-        status: i.origin === "archivo" ? "revision" : "borrador", estimated_credits: i.origin === "archivo" ? null : estimateCredits(i.options),
+        id: i.id, product_id: i.productId, origin: i.origin, license: i.license, options: i.options, photo_paths: i.photos, frame: i.frame ?? null, draft_path: i.draftPath, size_bytes: i.sizeBytes,
+        status: i.origin === "fotos" ? "borrador" : "revision", estimated_credits: i.origin !== "fotos" ? null : estimateCredits(i.options),
       });
-      return { ...done(error, i.origin === "archivo" ? "Modelo listo para revisar" : "Fotos listas"), id: i.id };
+      return { ...done(error, i.origin !== "fotos" ? "Modelo listo para revisar" : "Fotos listas"), id: i.id };
     },
     async submitJob(id, credits) {
       if (!meshyConnected()) return { error: "Falta conectar Meshy. Mientras tanto puedes subir un archivo GLB." };
@@ -204,8 +255,8 @@ export async function supabaseData(): Promise<AdminData> {
       }
       return (await readJobs(id))[0] ?? null;
     },
-    async reviewJob(id, approve) {
-      const { data: j } = await db.from("model_jobs").select("product_id, draft_path, origin, license, size_bytes, status").eq("id", id).maybeSingle();
+    async reviewJob(id, approve, checked) {
+      const { data: j } = await db.from("model_jobs").select("product_id, draft_path, origin, license, size_bytes, status, frame").eq("id", id).maybeSingle();
       if (!j || j.status !== "revision" || !j.draft_path) return { error: friendly(new Error("not_ready")) };
       if (approve) {
         const path = `${j.product_id}/${id}.glb`;
@@ -213,7 +264,9 @@ export async function supabaseData(): Promise<AdminData> {
         if (file.error || !file.data) return { error: "No se pudo leer el modelo." };
         const up = await db.storage.from("product-models").upload(path, file.data, { contentType: "model/gltf-binary", upsert: true });
         if (up.error) return { error: "No se pudo copiar el modelo a la tienda." };
-        const { error } = await db.from("product_models").upsert({ product_id: j.product_id, glb_path: path, size_bytes: j.size_bytes, verified: true, verified_at: new Date().toISOString(), origin: j.origin, license: j.license, job_id: id }, { onConflict: "product_id" });
+        const frame = j.frame as Partial<FrameSheet> | null;
+        if (checked && (!frame || frame.assumed?.length)) return { error: "No puede quedar comprobado mientras falten medidas o haya partes supuestas." };
+        const { error } = await db.from("product_models").upsert({ product_id: j.product_id, variant_id: frame?.variantId ?? null, frame, accuracy: checked ? "comprobado" : "referencial", glb_path: path, size_bytes: j.size_bytes, verified: true, verified_at: new Date().toISOString(), origin: j.origin, license: j.license, job_id: id }, { onConflict: "product_id,variant_id" });
         if (error) return done(error, "");
       }
       const { error } = await setJob(id, "revision", { status: approve ? "aprobado" : "rechazado", reviewed_at: new Date().toISOString() });
@@ -228,4 +281,5 @@ export async function supabaseData(): Promise<AdminData> {
       return { connected, simulated: false, balance, usedThisMonth, problem: connected && balance === null ? "Meshy no respondió o la clave no sirve." : null };
     },
   };
+  return data;
 }

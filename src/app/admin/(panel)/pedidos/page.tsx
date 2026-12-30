@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { getAdmin } from "@/lib/admin";
+import { getStaff } from "@/lib/admin";
 import { isOrderStatus, ORDER_STATUSES, STATUS_LABEL } from "@/lib/admin/order-status";
 import { matchesOrder } from "@/lib/admin/search";
 import { OrderTable } from "@/components/admin/order-table";
@@ -12,7 +12,7 @@ const SIZE = 40;
 
 async function List({ searchParams }: { searchParams: PageProps<"/admin/pedidos">["searchParams"] }) {
   const q = await searchParams, status = isOrderStatus(q.estado) ? q.estado : null, term = typeof q.buscar === "string" ? q.buscar.trim().slice(0, 80) : "";
-  const admin = await getAdmin(), all = (await admin.orders()).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const admin = await getStaff(), all = (await admin.orders()).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   const found = all.filter((o) => matchesOrder(o, term, code(o.id))), rows = found.filter((o) => !status || o.status === status);
   const page = Math.min(Math.max(1, Number(q.pagina) || 1), Math.max(1, Math.ceil(rows.length / SIZE)));
   const href = (p: { estado?: string | null; pagina?: number }) => { const u = new URLSearchParams(); const e = p.estado === undefined ? status : p.estado; if (e) u.set("estado", e); if (term) u.set("buscar", term); if (p.pagina && p.pagina > 1) u.set("pagina", String(p.pagina)); return `/admin/pedidos${u.size ? `?${u}` : ""}`; };
@@ -28,7 +28,7 @@ async function List({ searchParams }: { searchParams: PageProps<"/admin/pedidos"
         <Link href={href({ estado: null })} aria-current={!status ? "page" : undefined}>Todos {found.length}</Link>
         {ORDER_STATUSES.map((s) => { const n = found.filter((o) => o.status === s).length; return n || s === status ? <Link key={s} href={href({ estado: s })} aria-current={s === status ? "page" : undefined}>{STATUS_LABEL[s]} {n}</Link> : null; })}
       </nav>
-      <Panel id="lista" title={status ? STATUS_LABEL[status] : "Todos los pedidos"} end={<a className="pn-btn pn-btn-quiet" href="/api/admin/pedidos/csv" download>Descargar planilla</a>}>
+      <Panel id="lista" title={status ? STATUS_LABEL[status] : "Todos los pedidos"} end={admin.role === "admin" && <a className="pn-btn pn-btn-quiet" href="/api/admin/pedidos/csv" download>Descargar planilla</a>}>
         {rows.length ? <OrderTable orders={rows.slice((page - 1) * SIZE, page * SIZE)} /> : <Empty title="Ningún pedido calza">Prueba con otra palabra o quita el filtro de estado.</Empty>}
         {rows.length > SIZE && <nav className="pn-pages" aria-label="Páginas">{page > 1 ? <Link className="pn-btn pn-btn-quiet" href={href({ pagina: page - 1 })}>Más nuevos</Link> : <span />}<span>{(page - 1) * SIZE + 1} a {Math.min(rows.length, page * SIZE)} de {rows.length}</span>{page * SIZE < rows.length ? <Link className="pn-btn pn-btn-quiet" href={href({ pagina: page + 1 })}>Más antiguos</Link> : <span />}</nav>}
       </Panel>

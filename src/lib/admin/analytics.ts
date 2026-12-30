@@ -7,9 +7,11 @@ export function totalCost(c: OrderCosts): number | null {
   const v = [c.frame, c.lens, c.packaging, c.shipping, c.fee];
   return v.some((x) => x === null) ? null : (v as number[]).reduce((a, b) => a + b, 0);
 }
-export function orderMargin(o: Pick<Order, "totalClp" | "costs">): number | null {
+/** Lo que queda de la venta después de devoluciones. */
+export const netSale = (o: Pick<Order, "totalClp" | "refundedClp">) => o.totalClp - (o.refundedClp ?? 0);
+export function orderMargin(o: Pick<Order, "totalClp" | "refundedClp" | "costs">): number | null {
   const cost = totalCost(o.costs);
-  return cost === null ? null : o.totalClp - cost;
+  return cost === null ? null : netSale(o) - cost;
 }
 /** Comisión redondeada igual que la base: 380 centésimas de punto = 3,80 %. */
 export const feeFor = (totalClp: number, bp: number) => Math.round((totalClp * bp) / 10_000);
@@ -23,10 +25,10 @@ export type Totals = {
   margin: number | null; marginPct: number | null; costed: number; uncosted: number;
 };
 export function totals(sales: Order[]): Totals {
-  const revenue = sales.reduce((a, o) => a + o.totalClp, 0);
+  const revenue = sales.reduce((a, o) => a + netSale(o), 0);
   const withCost = sales.map((o) => ({ o, m: orderMargin(o) })).filter((x): x is { o: Order; m: number } => x.m !== null);
   const margin = withCost.length ? withCost.reduce((a, x) => a + x.m, 0) : null;
-  const base = withCost.reduce((a, x) => a + x.o.totalClp, 0);
+  const base = withCost.reduce((a, x) => a + netSale(x.o), 0);
   return {
     sales: revenue, orders: sales.length, units: sales.reduce((a, o) => a + o.quantity, 0),
     average: sales.length ? Math.round(revenue / sales.length) : null,
@@ -53,7 +55,7 @@ export function series(sales: Order[], range: Range): Bucket[] {
     const b = out.get(bucketOf(saleDay(o)));
     if (!b) continue;
     const m = orderMargin(o);
-    b.sales += o.totalClp; b.orders += 1;
+    b.sales += netSale(o); b.orders += 1;
     if (m === null) b.uncosted += 1; else b.margin = (b.margin ?? 0) + m;
   }
   return [...out.values()];
@@ -66,7 +68,7 @@ function rank<T extends string>(sales: Order[], pick: (o: Order) => { key: T; la
   for (const o of sales) {
     const { key, label } = pick(o);
     const r = m.get(key) ?? { key, label, units: 0, sales: 0, share: 0 };
-    r.units += o.quantity; r.sales += o.totalClp;
+    r.units += o.quantity; r.sales += netSale(o);
     m.set(key, r);
   }
   return [...m.values()].map((r) => ({ ...r, share: total ? r.units / total : 0 })).sort((a, b) => b.units - a.units || b.sales - a.sales || a.label.localeCompare(b.label, "es"));
@@ -105,7 +107,7 @@ export function customers(orders: Order[]): Customer[] {
     if (!isSale(o.status)) continue;
     const email = o.buyerEmail.trim().toLowerCase();
     const c = m.get(email) ?? { email, name: "", phone: "", comuna: "", orders: 0, spent: 0, last: "", lastOrderId: "" };
-    c.name = o.buyerName; c.phone = o.buyerPhone; c.comuna = o.shipTo.comuna ?? ""; c.orders += 1; c.spent += o.totalClp; c.last = o.paidAt ?? o.createdAt; c.lastOrderId = o.id;
+    c.name = o.buyerName; c.phone = o.buyerPhone; c.comuna = o.shipTo.comuna ?? ""; c.orders += 1; c.spent += netSale(o); c.last = o.paidAt ?? o.createdAt; c.lastOrderId = o.id;
     m.set(email, c);
   }
   return [...m.values()].sort((a, b) => b.last.localeCompare(a.last));

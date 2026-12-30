@@ -4,7 +4,7 @@ import { Suspense } from "react";
 import { moveStock, setMinStock } from "@/app/admin/panel-actions";
 import { ActionForm } from "@/components/admin/action-form";
 import { code, Empty, Level, Loading, PageHead, Panel, Swatch, Thumb } from "@/components/admin/ui";
-import { getAdmin } from "@/lib/admin";
+import { getStaff } from "@/lib/admin";
 import { dateTime } from "@/lib/admin/dates";
 import { stockRows, type StockRow } from "@/lib/admin/stock";
 import type { MovementKind } from "@/lib/admin/types";
@@ -18,8 +18,8 @@ const VIEWS: [string, string, (r: StockRow) => boolean][] = [
 
 async function Stock({ searchParams }: { searchParams: PageProps<"/admin/stock">["searchParams"] }) {
   const q = await searchParams, view = VIEWS.find(([k]) => k === q.ver) ?? VIEWS[0], only = typeof q.historial === "string" ? q.historial : undefined;
-  const admin = await getAdmin();
-  const [products, items] = await Promise.all([admin.products(), admin.stock()]);
+  const admin = await getStaff();
+  const boss = admin.role === "admin", [products, items] = await Promise.all([admin.products(), admin.stock()]);
   const all = stockRows(products, items), byItem = new Map(all.flatMap((r) => (r.item ? [[r.item.id, r] as const] : [])));
   const focus = only && byItem.has(only) ? only : undefined, moves = await admin.movements(focus, focus ? 200 : 25);
   const units = items.reduce((a, i) => a + i.onHand, 0), valued = all.filter((r) => r.valueClp !== null), noCost = all.filter((r) => r.item && r.item.onHand > 0 && r.valueClp === null).length;
@@ -30,7 +30,7 @@ async function Stock({ searchParams }: { searchParams: PageProps<"/admin/stock">
       <dl className="pn-figs">
         <div className="pn-fig"><dt>Unidades</dt><dd>{units}</dd><p>En {items.length} {items.length === 1 ? "color controlado" : "colores controlados"}</p></div>
         <div className="pn-fig"><dt>Por reponer</dt><dd>{all.filter(VIEWS[1][2]).length}</dd><p>{all.filter((r) => r.level === "quiebre").length} sin unidades</p></div>
-        <div className="pn-fig"><dt>Valor a costo</dt><dd>{clp(valued.reduce((a, r) => a + (r.valueClp ?? 0), 0))}</dd><p>{noCost ? `Falta el costo de ${noCost}` : "Plata puesta en marcos"}</p></div>
+        {boss && <div className="pn-fig"><dt>Valor a costo</dt><dd>{clp(valued.reduce((a, r) => a + (r.valueClp ?? 0), 0))}</dd><p>{noCost ? `Falta el costo de ${noCost}` : "Plata puesta en marcos"}</p></div>}
         <div className="pn-fig"><dt>Bajo pedido</dt><dd>{all.filter((r) => r.level === "sin_control").length}</dd><p>Se compran al venderse</p></div>
       </dl>
       <Panel id="marcos" title="Por marco y color" note="Un color queda bajo pedido hasta que registras su primera entrada o conteo. Desde ahí cada venta pagada descuenta sola.">
@@ -45,7 +45,7 @@ async function Stock({ searchParams }: { searchParams: PageProps<"/admin/stock">
                 <div className="pn-fields"><label className="pn-field"><span>Unidades</span><input name="quantity" type="number" inputMode="numeric" min={0} max={10000} step={1} required /><small>En un conteo, las que tienes en la mano</small></label>
                   <label className="pn-field"><span>Motivo</span><input name="reason" maxLength={200} /><small>Obligatorio si salieron sin venta</small></label></div>
               </ActionForm>
-              {r.item ? <div className="pn-gap"><ActionForm action={setMinStock.bind(null, r.item.id)} label="Guardar aviso" tone="quiet"><label className="pn-field"><span>Avisar cuando queden</span><input name="min" type="number" inputMode="numeric" min={0} max={1000} defaultValue={r.item.minStock} required /></label></ActionForm><Link href={`/admin/stock?historial=${r.item.id}#movimientos`}>Ver su historial</Link></div>
+              {r.item ? <div className="pn-gap">{boss && <ActionForm action={setMinStock.bind(null, r.item.id)} label="Guardar aviso" tone="quiet"><label className="pn-field"><span>Avisar cuando queden</span><input name="min" type="number" inputMode="numeric" min={0} max={1000} defaultValue={r.item.minStock} required /></label></ActionForm>}<Link href={`/admin/stock?historial=${r.item.id}#movimientos`}>Ver su historial</Link></div>
                 : <p className="pn-soft pn-small">Hoy se pide a la importadora cuando alguien lo compra.</p>}
             </div>
           </details></li>))}</ul> : <Empty title={view[0] === "atencion" ? "Nada por reponer" : "No hay colores en este grupo"} />}

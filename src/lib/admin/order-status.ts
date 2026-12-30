@@ -22,6 +22,9 @@ const MOVES: Record<OrderStatus, OrderStatus[]> = {
   cancelled: [],
 };
 export const allowedMoves = (from: OrderStatus): readonly OrderStatus[] => MOVES[from];
+/** Lo que puede hacer ventas: preparar y despachar. Misma lista que admin_move_order() en la migración 03. */
+const STAFF = new Set(["paid>ordered", "paid>shipped", "ordered>shipped", "shipped>delivered"]);
+export const staffMoves = (from: OrderStatus): readonly OrderStatus[] => MOVES[from].filter((to) => STAFF.has(`${from}>${to}`));
 export const canMove = (from: OrderStatus, to: OrderStatus) => MOVES[from].includes(to);
 export const isOrderStatus = (v: unknown): v is OrderStatus => ORDER_STATUSES.includes(v as OrderStatus);
 

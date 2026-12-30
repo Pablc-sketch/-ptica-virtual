@@ -12,6 +12,12 @@ const TEXT: [string, string][] = [
   ["credit_cap", "Este modelo pasa tu tope mensual de créditos. Puedes subirlo en Precios y costos."],
   ["already_sent", "Este trabajo ya se envió."],
   ["not_ready", "El modelo todavía no está listo para revisar."],
+  ["own_role", "No puedes cambiar tu propio permiso. Pídeselo a otro administrador."],
+  ["last_admin", "Tiene que quedar al menos un administrador."],
+  ["no_account", "Esa persona todavía no tiene cuenta. Pídele que se registre en la tienda y vuelve a intentarlo."],
+  ["draft_missing", "No hay un borrador que publicar."],
+  ["content_too_big", "El contenido es demasiado largo. Quita algunos marcos o colecciones."],
+  ["refund_too_high", "Es más de lo que queda por devolver de este pago."],
   ["not_found", "No se encontró. Actualiza la página."],
   ["not_admin", "Tu cuenta no tiene permiso para esto."],
 ];

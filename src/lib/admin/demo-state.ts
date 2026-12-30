@@ -1,6 +1,7 @@
 import { dayKey } from "./dates";
 import { canMove, needsNote, type OrderStatus } from "./order-status";
 import { estimateCredits, type ModelOptions } from "./model-options";
+import type { Refund } from "./refunds";
 import * as seed from "./demo-seed";
 import type { Generator, ModelJob, ModelLicense, Movement, Order, OrderCosts, OrderEvent, Product, Settings, StockItem } from "./types";
 
@@ -13,7 +14,8 @@ export type DemoAction =
   | { a: "min"; id: string; min: number }
   | { a: "settings"; s: Settings }
   | { a: "price"; p: string; price: number | null; cost: number | null }
-  | { a: "job"; id: string; p: string; n: number; o: ModelOptions; l: ModelLicense; f?: 1; t: number }
+  | { a: "job"; id: string; p: string; n: number; o: ModelOptions; l: ModelLicense; f?: 1; b?: 1; z?: number; t: number }
+  | { a: "refund"; id: string; o: string; m: number; r: string; t: number }
   | { a: "send"; id: string; t: number }
   | { a: "review"; id: string; ok: boolean };
 
@@ -37,7 +39,7 @@ export function decodeActions(raw: string | undefined): DemoAction[] {
 }
 
 export type DemoState = {
-  orders: Order[]; events: Map<string, OrderEvent[]>; products: Product[]; stock: StockItem[]; movements: Movement[]; settings: Settings; jobs: ModelJob[];
+  orders: Order[]; events: Map<string, OrderEvent[]>; products: Product[]; stock: StockItem[]; movements: Movement[]; settings: Settings; jobs: ModelJob[]; refunds: (Refund & { orderId: string })[];
 };
 const GENERATION_MS = 18_000;
 
@@ -45,7 +47,7 @@ export function buildState(actions: DemoAction[], now: Date): DemoState {
   // Los ejemplos se anclan a la hora en punto para que sus horas no se muevan entre una visita y la siguiente.
   const base = new Date(Math.floor(now.getTime() / 3_600_000) * 3_600_000);
   const orders = seed.orders(base);
-  const s: DemoState = { orders, events: new Map(), products: seed.products(), stock: seed.stock(), movements: seed.movements(base, orders), settings: { ...seed.SETTINGS }, jobs: seed.jobs(base) };
+  const s: DemoState = { orders, events: new Map(), products: seed.products(), stock: seed.stock(), movements: seed.movements(base, orders), settings: { ...seed.SETTINGS }, jobs: seed.jobs(base), refunds: [] };
   for (const o of s.orders) s.events.set(o.id, seedEvents(o));
   for (const x of actions) {
     try { apply(s, x, now); } catch { /* una acción vieja que ya no calza se ignora */ }
@@ -104,6 +106,14 @@ export function apply(s: DemoState, x: DemoAction, now: Date): void {
     if (after < 0) throw new Error("not_enough_stock");
     if (!item) { item = { id: x.id, productId: x.p, variantId: x.v, onHand: 0, minStock: 1 }; s.stock.push(item); }
     move(s, item, x.kind, after - before, x.r ?? null, new Date(x.t).toISOString(), null);
+  } else if (x.a === "refund") {
+    const o = s.orders.find((i) => i.id === x.o);
+    if (!o?.paymentId || !o.paidAt) throw new Error("not_found");
+    if (x.m + s.refunds.filter((r) => r.orderId === o.id).reduce((a, r) => a + r.amountClp, 0) > o.totalClp) throw new Error("refund_too_high");
+    o.refundedClp = (o.refundedClp ?? 0) + x.m;
+    s.refunds.push({ id: x.id, orderId: o.id, paymentId: o.paymentId, amountClp: x.m, reason: x.r, status: "aprobada", at: new Date(x.t).toISOString() });
+    // Devolver todo cierra el pedido si todavía no se despacha, igual que en la compra real.
+    if (s.refunds.filter((r) => r.orderId === o.id).reduce((a, r) => a + r.amountClp, 0) >= o.totalClp && canMove(o.status, "cancelled")) apply(s, { a: "order", id: o.id, to: "cancelled", note: `Dinero devuelto: ${x.r}`, t: x.t }, now);
   } else if (x.a === "min") {
     const item = s.stock.find((i) => i.id === x.id);
     if (!item) throw new Error("not_found");
@@ -115,7 +125,7 @@ export function apply(s: DemoState, x: DemoAction, now: Date): void {
     p.pairPriceClp = x.price; p.frameCostClp = x.cost;
   } else if (x.a === "job") {
     const at = new Date(x.t).toISOString();
-    s.jobs.unshift({ id: x.id, productId: x.p, origin: x.f ? "archivo" : "fotos", license: x.l, status: x.f ? "revision" : "borrador", photos: Array(x.n).fill(""), options: x.o, estimatedCredits: x.f ? null : estimateCredits(x.o), consumedCredits: null, progress: 0, draftUrl: x.f ? "/api/admin/demo/modelo?tono=negro" : null, sizeBytes: null, error: null, createdAt: at, submittedAt: null });
+    s.jobs.unshift({ id: x.id, productId: x.p, origin: x.b ? "blender" : x.f ? "archivo" : "fotos", license: x.l, status: x.f ? "revision" : "borrador", photos: Array(x.n).fill(""), options: x.o, estimatedCredits: x.f ? null : estimateCredits(x.o), consumedCredits: null, progress: 0, draftUrl: x.f ? "/api/admin/demo/modelo?tono=negro" : null, sizeBytes: x.z ?? null, error: null, createdAt: at, submittedAt: null });
   } else if (x.a === "send") {
     const j = s.jobs.find((i) => i.id === x.id);
     if (!j || j.status !== "borrador") throw new Error("already_sent");

@@ -7,6 +7,7 @@ import { getAdmin } from "@/lib/admin";
 import { analyse, change, type Ranked } from "@/lib/admin/analytics";
 import { PERIODS, rangeFor, shortDay } from "@/lib/admin/dates";
 import { STATUS_LABEL } from "@/lib/admin/order-status";
+import { EVENT_LABEL, funnel } from "@/lib/admin/funnel";
 import { clp } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Análisis" };
@@ -25,7 +26,7 @@ function Rank({ rows, max = 6 }: { rows: Ranked[]; max?: number }) {
 async function Analysis({ searchParams }: { searchParams: PageProps<"/admin/analisis">["searchParams"] }) {
   const { periodo } = await searchParams;
   const admin = await getAdmin(), range = rangeFor(typeof periodo === "string" ? periodo : undefined, new Date());
-  const orders = await admin.orders(`${range.prevFrom}T00:00:00.000Z`), a = analyse(orders, range), t = a.now, b = a.hasBefore ? a.before : null;
+  const [orders, visits] = await Promise.all([admin.orders(`${range.prevFrom}T00:00:00.000Z`), admin.events(range.from, range.to)]), a = analyse(orders, range), t = a.now, b = a.hasBefore ? a.before : null, way = funnel(visits, range, t.orders);
   return (
     <>
       <nav className="pn-seg pn-tabs" aria-label="Período">{PERIODS.map((p) => <Link key={p.key} href={`/admin/analisis?periodo=${p.key}`} aria-current={p.key === range.key ? "page" : undefined}>{p.label}</Link>)}</nav>
@@ -48,6 +49,11 @@ async function Analysis({ searchParams }: { searchParams: PageProps<"/admin/anal
               <div><dt>Terminan pagando</dt><dd>{a.paidOfCreated === null ? "Sin datos" : pct(a.paidOfCreated)}</dd></div><div><dt>Días entre pago y despacho</dt><dd>{a.daysToShip === null ? "Sin despachos" : a.daysToShip.toLocaleString("es-CL")}</dd></div></dl>
           </Panel>
         </div></>}
+      <Panel id="camino" title="De la visita a la compra" note="Personas distintas por día, sin cookies de publicidad ni datos personales. Las compras se cuentan desde los pedidos pagados: recargar la página no suma otra.">
+        {way.empty ? <Empty title="Sin visitas registradas">Se empiezan a contar cuando la tienda nueva esté publicada.</Empty> : <>
+          <ol className="pn-funnel">{way.steps.map((s) => <li key={s.kind}><span>{EVENT_LABEL[s.kind]}</span><b>{s.people.toLocaleString("es-CL")}</b><i style={{ width: `${Math.max(0.6, (s.ofVisits ?? 1) * 100)}%` }} /><small>{s.ofPrevious === null ? "" : `${pct(s.ofPrevious)} del paso anterior`}</small></li>)}</ol>
+          <p className="pn-soft pn-small">{way.tryOn.toLocaleString("es-CL")} usaron el probador{way.steps[1].people ? `, ${pct(way.tryOn / way.steps[1].people)} de quienes vieron un marco` : ""}.</p></>}
+      </Panel>
     </>
   );
 }
