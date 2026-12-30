@@ -8,7 +8,7 @@ Rama `integracion`. Une el rediseño de la tienda, el probador, `compras-lentia`
 |---|---|---|
 | Tienda | `src/app`, `src/components/estudio` | Next.js 16.5.3. El catálogo se lee sin sesión y se guarda por un minuto |
 | Diseño | `src/app/estudio.css`, `src/app/tienda.css` | Colores y tipografía en variables; fondos en `src/lib/studio.ts` |
-| Portada | `src/lib/site-content` | Usa lo que se publica en el panel; si no hay nada, el respaldo del código |
+| Portada | `src/lib/site-content` | Usa lo que se publica en el panel; si no hay nada, el respaldo del código. Los fondos de `public/escenas` son generados y van rotulados; el marco es la foto real |
 | Precios | `src/lib/store-price.ts` | Un solo lugar. Hoy son provisorios |
 | Compra | `src/lib/checkout`, `src/app/comprar` | El servidor recalcula el total; sin claves queda cerrada en producción |
 | Panel | `src/app/admin`, `src/lib/admin` | En las pruebas usa datos inventados |
@@ -18,7 +18,8 @@ Rama `integracion`. Une el rediseño de la tienda, el probador, `compras-lentia`
 ## Probador
 
 - Pide la cámara solo cuando se toca el botón. No sube ni guarda la imagen, y al cerrar apaga la cámara.
-- Ubica la cara con MediaPipe en un hilo aparte (`face.worker.ts`), con tarjeta gráfica o, si falla, con el procesador.
+- Ubica la cara con MediaPipe en un hilo aparte (`face.worker.ts`), con tarjeta gráfica o con el procesador. En el segundo caso no necesita gráficos 3D (`soft-gl.ts`).
+- Los rostros de ejemplo traen sus puntos guardados. Si se cambia una foto: `node scripts/rostros-ejemplo.mjs`.
 - Calcula la escala con el tamaño del iris (`pose.ts`). Sirve para ver proporción y estilo. No mide distancia pupilar.
 - Dibuja el frente fotografiado del marco (`public/tryon/marcos`, hecho con `scripts/prepare-tryon-frames.py`) con curva, sombra, varillas y una cabeza invisible que tapa lo que va detrás.
 - Sin gráficos 3D sigue con un frente plano. Sin cámara, funciona con una foto. Si no encuentra la cara, el marco se mueve con el dedo.
@@ -28,7 +29,7 @@ Rama `integracion`. Une el rediseño de la tienda, el probador, `compras-lentia`
 
 | Prueba | Resultado |
 |---|---|
-| `npx vitest run` | 293 pasan, 12 se saltan (necesitan una base local) |
+| `npx vitest run` | 295 pasan, 12 se saltan (necesitan una base local) |
 | `node scripts/probar-paginas.mjs` | 32 de 32: precios, compra simulada, pagos aprobados, rechazados y en revisión, y producción cerrada sin claves |
 | `bash scripts/probar-compras.sh` | 134 de base pasan. La parte de Lentia se probó en su rama |
 | `bash scripts/probar-migracion-panel.sh` | Pasa completa |
@@ -47,20 +48,15 @@ Rama `integracion`. Une el rediseño de la tienda, el probador, `compras-lentia`
 6. Medidas de los marcos que no las tienen, y comparar el Riviera en 3D con el real.
 7. Revisión de un abogado de los textos de cambios, condiciones y privacidad.
 
-## Cómo pasar a producción
+## Cómo pasar a producción y volver atrás
 
-1. Respaldo de la base.
-2. Aplicar en orden `supabase/pendientes/02`, `03` y `04`. Detalle en su [README](../supabase/pendientes/README.md).
-3. Cargar las claves en Vercel (Production). Nunca en el código.
-4. Unir el pull request. Vercel publica solo.
-5. Una compra real de bajo monto y su devolución.
+Paso a paso ensayado con bases locales: [puesta en marcha](puesta-en-marcha.md). Tres cosas importan más que el resto:
 
-## Cómo volver atrás
+- **El orden:** primero se publica la página nueva y después se aplican las migraciones `02`, `03` y `04`. Al revés, el botón de compra de la página anterior daría error.
+- **Los respaldos:** el plan gratis de Supabase no los guarda solo. Se hacen a mano antes de empezar.
+- **El acceso al panel:** la base real no tiene ningún administrador. Hay que crearlo ([guía](ALTA-ADMIN.md)).
 
-- **La página:** en Vercel, Deployments, elegir la versión anterior y "Instant Rollback". No toca la base.
-- **Solo la compra:** quitar `MP_ACCESS_TOKEN` en Vercel y volver a publicar. La tienda queda abierta y el pago se cierra.
-- **Solo la portada:** en el panel, Portada, Versiones anteriores.
-- **La base:** las migraciones agregan tablas y no borran las que ya estaban. Si algo falla, se vuelve a la página anterior y se restaura el respaldo solo si hace falta.
+Para cambiar solo la portada: en el panel, Portada, Versiones anteriores.
 
 ## Costos
 
