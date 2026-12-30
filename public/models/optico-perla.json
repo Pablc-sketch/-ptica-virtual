@@ -63,7 +63,10 @@
   ],
   "scale": 1
  },
- "spin": null,
+ "spin": {
+  "path": "/models/optico-perla/giro-{n}.webp",
+  "count": 36
+ },
  "stills": [
   "/models/optico-perla/tres-cuartos.webp",
   "/models/optico-perla/frente.webp",
