@@ -229,8 +229,33 @@ select t_eq((select count(*)::integer from public.prescriptions where id = '8000
 select t_eq((select count(*)::integer from public.store_reconciliation), 0, 'ni el cuadre');
 reset role;
 
+-- Rol de ventas: prepara y despacha, pero no ve dinero ni lo devuelve
+insert into auth.users (id, email) values ('00000000-0000-4000-8000-00000000000d', 'ventas@ejemplo.invalid');
+update public.profiles set role = 'ventas' where id = '00000000-0000-4000-8000-00000000000d';
+select t_as('00000000-0000-4000-8000-00000000000d');
+set role authenticated;
+select t_ok((select count(*) from public.store_orders) > 1, 'ventas ve los pedidos después de la 04');
+select t_ok((select count(*) from public.store_order_items where order_id = t_id('mixto')) = 3, 'ventas ve cada línea del pedido');
+select t_eq((select count(*)::integer from public.store_payments), 0, 'ventas no ve pagos ni comisiones');
+select t_eq((select count(*)::integer from public.store_refunds), 0, 'ventas no ve devoluciones');
+select t_eq((select count(*)::integer from public.store_reconciliation), 0, 'ventas no ve el cuadre');
+select t_eq((select count(*)::integer from public.store_order_private), 0, 'ventas no ve costos');
+select t_eq((select count(*)::integer from public.store_alerts) + (select count(*)::integer from public.lentia_outbox) + (select count(*)::integer from public.lentia_links), 0, 'ventas no ve avisos de dinero ni la cola de Lentia');
+select t_eq((select count(*)::integer from public.prescriptions), 0, 'ventas no ve recetas');
+select t_fails($$select public.admin_request_refund(gen_random_uuid(), t_id('mixto'), '205', 1000, 'Prueba')$$, 'not_admin', 'ventas no devuelve dinero');
+select t_fails($$select public.admin_move_order(t_id('mixto'), 'paid', 'cancelled', 'Prueba')$$, 'not_admin', 'ventas no cancela un pagado');
+select t_fails($$select public.admin_link_lentia('10000000-0000-4000-8000-000000000001', '20000000-0000-4000-8000-000000000001', gen_random_uuid())$$, 'not_admin', 'ventas no vincula marcos');
+select t_fails($$select public.admin_retry_lentia(1)$$, 'not_admin', 'ventas no reintenta la cola');
+do $$ declare n integer; begin update public.shipping_rates set price_clp = 0; get diagnostics n = row_count; perform public.t_ok(n = 0, 'ventas no cambia tarifas'); end $$;
+select t_eq(public.admin_move_order(t_id('mixto'), 'paid', 'ordered'), 'ordered', 'ventas prepara un pedido pagado');
+select t_eq(public.admin_move_order(t_id('mixto'), 'ordered', 'shipped', null, 'Starken'), 'shipped', 'y lo despacha');
+reset role;
+select t_eq((select count(*)::integer from public.lentia_outbox where order_id = t_id('mixto')), 1, 'preparar y despachar no repite la venta en Lentia');
+
 -- Cuadre
-select t_ok((select bool_and(charged_clp = total_clp) from public.store_reconciliation where status = 'paid'), 'cobrado = total en cada pedido pagado');
+select t_as('00000000-0000-4000-8000-00000000000a');
+select t_ok((select count(*) from public.store_reconciliation) > 3, 'administración ve el cuadre');
+select t_ok((select bool_and(charged_clp = total_clp) from public.store_reconciliation where status in ('paid', 'ordered', 'shipped')), 'cobrado = total en cada pedido pagado');
 select t_eq((select iva_included_clp from public.store_reconciliation where order_id = t_id('mixto')), 146000 - 122689, 'IVA incluido en pesos enteros');
 select t_ok((select on_hand from public.stock_items) = (select sum(delta) from public.stock_movements), 'saldo = suma de movimientos');
 do $$ begin raise notice 'COMPRAS_OK'; end $$;

@@ -21,7 +21,7 @@ La tienda y Lentia son dos bases separadas. Lentia manda en inventario, órdenes
 | Devolución | La pide administración; nunca supera lo pagado y la misma solicitud no devuelve dos veces |
 | Lentia caída | El pago queda guardado y la cola reintenta; tras 15 intentos avisa |
 
-`store_reconciliation` muestra por pedido lo cobrado, IVA incluido, comisión, neto, devuelto y si cuadra con Lentia.
+`store_reconciliation` (solo administración) muestra por pedido lo cobrado, IVA incluido, comisión, neto, devuelto y si cuadra con Lentia.
 
 ## Límites conocidos
 - El punto de venta de Lentia no mira lo apartado por la tienda. Si se vende en el local durante el pago, la venta en línea se registra igual y queda un aviso `sin_stock`.

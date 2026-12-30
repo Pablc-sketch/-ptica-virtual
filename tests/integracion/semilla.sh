@@ -4,7 +4,8 @@ set -euo pipefail
 q() { "${PG_BIN:-/usr/lib/postgresql/16/bin}/psql" -X -q -v ON_ERROR_STOP=1 "$@" >/dev/null; }
 q -d postgres -c 'create database tienda_it template tienda' -c 'create database lentia_it template lentia_test'
 q -d tienda_it <<'SQL'
-insert into auth.users (id, email) values ('00000000-0000-4000-8000-00000000000a', 'admin@example.invalid'), ('00000000-0000-4000-8000-00000000000b', 'ana@example.invalid');
+insert into auth.users (id, email) values ('00000000-0000-4000-8000-00000000000a', 'admin@example.invalid'), ('00000000-0000-4000-8000-00000000000b', 'ana@example.invalid'), ('00000000-0000-4000-8000-00000000000d', 'ventas@example.invalid');
+update public.profiles set role = 'ventas' where id = '00000000-0000-4000-8000-00000000000d';
 update public.profiles set role = 'admin' where id = '00000000-0000-4000-8000-00000000000a';
 insert into public.products (id, slug, name, sku, pair_base_price_clp, is_sample, use) values
   ('10000000-0000-4000-8000-000000000001', 'en-lentia', 'En Lentia', 'T-1', 28000, true, 'optical'), ('10000000-0000-4000-8000-000000000002', 'en-tienda', 'En tienda', 'T-2', 28000, true, 'solar'),

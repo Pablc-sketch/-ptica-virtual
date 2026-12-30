@@ -10,7 +10,8 @@ function psql(db: string, sql: string): Promise<string> {
     p.stdin!.end(sql);
   });
 }
-export const sql = async <T = unknown>(db: string, query: string): Promise<T> => JSON.parse((await psql(db, `select coalesce(jsonb_agg(to_jsonb(x)), '[]') from (${query}) x;`)) || "[]");
+export const sql = async <T = unknown>(db: string, query: string, as = ""): Promise<T> => JSON.parse((await psql(db, `select set_config('request.jwt.claim.sub', '${as}', false) \\g /dev/null
+select coalesce(jsonb_agg(to_jsonb(x)), '[]') from (${query}) x;`)) || "[]");
 export const run = (db: string, statements: string) => psql(db, statements);
 
 const TABLES = new Set(["claim_lentia_jobs", "store_availability", "store_lentia_ids", "tienda_stock", "tienda_marcos"]);

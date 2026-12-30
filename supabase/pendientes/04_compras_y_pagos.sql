@@ -5,11 +5,7 @@
 begin;
 
 -- ---------- Quién ve pedidos ----------
--- Un solo lugar para abrir pedidos al rol de ventas cuando exista: el panel redefine esta función.
-create or replace function public.can_view_orders()
-returns boolean language sql stable security definer set search_path = '' as $$ select public.is_admin(); $$;
-revoke all on function public.can_view_orders() from public;
-grant execute on function public.can_view_orders() to anon, authenticated;
+-- can_view_orders() (administración o ventas) la crea la 03. Esta migración va después y solo la usa.
 
 create or replace function private.check_server(p_secret text)
 returns void language plpgsql stable security definer set search_path = '' as $$
@@ -822,7 +818,7 @@ create or replace view public.store_reconciliation with (security_invoker = true
   left join lateral (select sum(amount_clp)::integer charged, sum(refunded_clp)::integer refunded, sum(fee_clp)::integer fee, sum(net_clp)::integer net from public.store_payments p
     where p.order_id = o.id and p.problem is null and p.approved_at is not null) q on true
   left join public.lentia_outbox b on b.order_id = o.id and b.kind = 'venta'
-  where o.paid_at is not null;
+  where o.paid_at is not null and (select public.is_admin()); -- ventas ve pedidos, no el cuadre
 revoke all on public.store_reconciliation from public, anon, authenticated;
 grant select on public.store_reconciliation to authenticated;
 
