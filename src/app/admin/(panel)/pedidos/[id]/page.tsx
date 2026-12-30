@@ -85,7 +85,7 @@ async function Detail({ params, searchParams }: Pick<PageProps<"/admin/pedidos/[
   const admin = await getStaff(), boss = admin.role === "admin";
   const d = UUID.test(id) ? await admin.order(id) : null;
   if (!d) notFound();
-  const { order: o, events, supplier } = d, moves = boss ? allowedMoves(o.status) : staffMoves(o.status), money = boss && o.paidAt ? await admin.money(o.id) : null, rx = boss && open && o.needsRx ? await admin.orderRx(o.id) : null, margin = orderMargin(o), cost = totalCost(o.costs), s = o.shipTo;
+  const { order: o, events, supplier } = d, moves = (boss ? allowedMoves(o.status) : staffMoves(o.status)).filter((m) => m !== "paid" || o.paidAt || (o.rxState !== "por_revisar" && o.rxState !== "otra")), money = boss && o.paidAt ? await admin.money(o.id) : null, rx = boss && open && o.needsRx ? await admin.orderRx(o.id) : null, margin = orderMargin(o), cost = totalCost(o.costs), s = o.shipTo;
   const first = moves.find((m) => m !== "cancelled" && m !== "paid" && !isCorrection(o.status, m)), rest = moves.filter((m) => m !== first);
   const phone = o.buyerPhone.replace(/\D/g, "");
   return (

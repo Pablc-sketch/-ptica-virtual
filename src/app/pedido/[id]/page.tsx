@@ -61,7 +61,7 @@ async function Prescription({ o, token }: { o: OrderView; token: string }) {
 /** Vista de prueba: lo que haría administración en el panel. */
 function DemoReview({ o, token }: { o: OrderView; token: string }) {
   const go = (extra: number | null, label: string) => <form action={simulateReview.bind(null, o.id, token, extra)}><SubmitButton busy="Un momento…" className="btn btn-ghost w-full">{label}</SubmitButton></form>;
-  return <section className="box mt-8 max-w-md"><h2 className="text-xl">Prueba: revisa como si fueras la óptica</h2><div className="mt-3 grid gap-2">{go(0, "Confirmar el mismo precio")}{go(7000, `Confirmar ${clp(7000)} más`)}{go(null, "Pedir otra receta")}</div></section>;
+  return <section className="box mt-8 max-w-md"><h2 className="text-xl">Prueba: revisa como si fueras la óptica</h2><div className="mt-3 grid gap-2">{go(0, "Confirmar el mismo precio")}{go(7000, `Confirmar ${clp(7000)} más por par`)}{go(null, "Pedir otra receta")}</div></section>;
 }
 
 async function Claim({ o, token }: { o: OrderView; token: string }) {

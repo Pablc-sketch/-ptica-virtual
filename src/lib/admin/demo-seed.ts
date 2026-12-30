@@ -117,12 +117,14 @@ export function jobs(now: Date): ModelJob[] {
   ];
 }
 
-/** Recetas INVENTADAS para los pedidos con aumento. El primero que espera el pago queda por revisar, para probar el paso completo. */
+/** Recetas INVENTADAS para los pedidos con aumento. El primero sin pagar queda por revisar, para probar el paso completo. */
 export function recetas(list: Order[]): Map<string, OrderRx> {
   const out = new Map<string, OrderRx>(), eye = (sph: number, cyl: number | null) => ({ sph, cyl, axis: cyl === null ? null : 90, add: null });
+  const first = list.find((o) => o.needsRx && o.lens && (o.status === "pending_payment" || o.status === "rejected"));
+  if (first) first.status = "pending_payment";
   for (const o of list) {
     if (!o.needsRx || !o.lens) continue;
-    const wait = o.status === "pending_payment";
+    const wait = o === first;
     o.rxState = wait ? "por_revisar" : "lista";
     out.set(o.id, { state: o.rxState, message: null, totalBeforeClp: null, openUntil: null, log: [{ action: "recibida", at: o.createdAt, who: null }],
       items: [{ id: o.id, name: o.productName, color: o.colorName, lens: o.lens, use: "lejos", quantity: o.quantity, unitClp: o.unitClp, source: "escrita", reason: wait ? "fuera" : null, prism: false, pd: 62, hasFile: false, prescriptionId: null, od: eye(wait ? -5.25 : -1.25, -0.5), oi: eye(wait ? -4.75 : -1, null) }] });

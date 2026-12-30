@@ -78,7 +78,7 @@ try {
   const sent = await fetch(base + wait, (() => { const b = new FormData(); for (const [k, v] of Object.entries(again)) b.append(`_1_${k}`, v); b.append("0", JSON.stringify([high.orderId, high.token, "$K1"])); return { method: "POST", headers: { "Next-Action": actionId("sendOrderRx"), cookie, Origin: base }, body: b }; })());
   for (const c of sent.headers.getSetCookie()) cookie = c.split(";")[0];
   check((await page(wait)).html.includes("Estamos revisando"), "la nueva vuelve a revisión");
-  await review(7000); const priced = await page(wait); check(priced.html.includes("Pagar $112.000") && priced.html.includes("$105.000"), "con el precio confirmado muestra el nuevo, el anterior y deja pagar");
+  await review(7000); const priced = await page(wait); check(priced.html.includes("Pagar $119.000") && priced.html.includes("$105.000"), "con el precio confirmado muestra el nuevo, el anterior y deja pagar");
   const photo = async (f) => { const b = new FormData(); for (const [k, v] of Object.entries({ ...form, receta: JSON.stringify([{ key: K, from: K, value: { source: "foto" } }]) })) b.append(`_1_${k}`, v); b.append(`_1_receta-archivo:${K}`, f); b.append("0", JSON.stringify(["$K1", [rx, sun], crypto.randomUUID(), 105000]));
     const t = await (await fetch(base + "/comprar", { method: "POST", headers: { "Next-Action": actionId("startCheckout"), cookie: "", Origin: base }, body: b })).text(), l = t.split("\n").filter((x) => /^1:/.test(x)).at(-1); return l?.startsWith("1:{") ? JSON.parse(l.slice(2)) : null; };
   check((await photo(new File([Uint8Array.from([0xff, 0xd8, 0xff, 0xe0]), new Uint8Array(2.5e6)], "r.jpg")))?.payUrl?.startsWith("/pedido/"), "una foto de 2,5 MB llega y queda por revisar");
