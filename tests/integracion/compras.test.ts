@@ -84,7 +84,7 @@ describe.skipIf(!process.env.COMPRAS_IT)("compra completa: tienda, Mercado Pago 
     expect(await one(LENTIA_DB, `select sum(cantidad * precio_unitario - descuento) from public.venta_items where venta_id = '${o.orderId}'`)).toBe(80000);
     expect(await lentiaStockOf(2)).toBe(stock - 2);
     const after = await cash(); expect(after.digital - before.digital).toBe(80000); expect(after.efectivo).toBe(before.efectivo);
-    expect(await sql(STORE_DB, `select balanced, charged_clp, iva_included_clp, fee_clp, net_clp from public.store_reconciliation where order_id = '${o.orderId}'`)).toEqual([{ balanced: true, charged_clp: 80000, iva_included_clp: 12773, fee_clp: 1200, net_clp: 78800 }]);
+    expect(await sql(STORE_DB, `select balanced, charged_clp, iva_included_clp, fee_clp, net_clp from public.store_reconciliation where order_id = '${o.orderId}'`, ADMIN)).toEqual([{ balanced: true, charged_clp: 80000, iva_included_clp: 12773, fee_clp: 1200, net_clp: 78800 }]);
 
     // Devolución parcial pedida dos veces a la vez y respuesta perdida; después el resto.
     state.store.user = ADMIN; const part = crypto.randomUUID(); mp.loseRefundAnswer = true;
@@ -105,7 +105,7 @@ describe.skipIf(!process.env.COMPRAS_IT)("compra completa: tienda, Mercado Pago 
 
   it("solo administración puede devolver", async () => {
     const o = opened(await buy([line(FREE)])), id = mp.pay(o.orderId, 32000); await notify(id); const n = mp.refunds.size;
-    for (const user of [null, "00000000-0000-4000-8000-00000000000b"]) { state.store.user = user; expect(await refundOrder({ id: crypto.randomUUID(), orderId: o.orderId, paymentId: id, amountClp: 1000, reason: "Prueba" })).toEqual({ ok: false, reason: "not_admin" }); }
+    for (const user of [null, "00000000-0000-4000-8000-00000000000b", "00000000-0000-4000-8000-00000000000d"]) { state.store.user = user; expect(await refundOrder({ id: crypto.randomUUID(), orderId: o.orderId, paymentId: id, amountClp: 1000, reason: "Prueba" })).toEqual({ ok: false, reason: "not_admin" }); }
     expect(mp.refunds.size).toBe(n);
   });
 

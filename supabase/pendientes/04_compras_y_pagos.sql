@@ -818,7 +818,7 @@ create or replace view public.store_reconciliation with (security_invoker = true
   left join lateral (select sum(amount_clp)::integer charged, sum(refunded_clp)::integer refunded, sum(fee_clp)::integer fee, sum(net_clp)::integer net from public.store_payments p
     where p.order_id = o.id and p.problem is null and p.approved_at is not null) q on true
   left join public.lentia_outbox b on b.order_id = o.id and b.kind = 'venta'
-  where o.paid_at is not null;
+  where o.paid_at is not null and (select public.is_admin()); -- ventas ve pedidos, no el cuadre
 revoke all on public.store_reconciliation from public, anon, authenticated;
 grant select on public.store_reconciliation to authenticated;
 
