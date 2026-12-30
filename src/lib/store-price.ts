@@ -1,5 +1,26 @@
-// Precio inicial que muestra la tienda para los lentes ópticos: marco + cristales con antirreflejo.
-// La base guarda el par básico ($28.000); el antirreflejo suma $10.000 y da los $38.000 de la prueba.
-// Para volver a mostrar el par básico basta con dejar STARTING_EXTRA_CLP en 0.
-export const STARTING_EXTRA_CLP = 10000;
-export const PRICES = { optical: 38000, blueLight: 48000, screens: 38000, sun: 28000 } as const;
+// Único lugar de donde la tienda lee sus precios. Hoy son provisionales: falta que el negocio defina el precio con receta.
+// Cuando se conecten las tarifas de Lentia, esta función las trae y el resto de la tienda no cambia.
+export type Treatment = "basico" | "antirreflejo" | "filtro-azul";
+export type StorePricing = {
+  provisional: boolean; source: "lentia" | "tienda";
+  /** Marco más cristal básico, en pesos enteros. */
+  pairBaseClp: number;
+  extras: Record<Treatment, number>;
+  /** Tratamiento incluido en el precio "desde". */
+  startingTreatment: "basico" | "antirreflejo";
+  sunClp: number; screensClp: number;
+  /** null: se confirma antes de pagar. */
+  shippingClp: number | null;
+};
+export const PROVISIONAL_PRICING: StorePricing = {
+  provisional: true, source: "tienda", pairBaseClp: 28000,
+  extras: { basico: 0, antirreflejo: 10000, "filtro-azul": 20000 },
+  startingTreatment: "antirreflejo", sunClp: 28000, screensClp: 38000, shippingClp: null,
+};
+export const getStorePricing = async (): Promise<StorePricing> => PROVISIONAL_PRICING;
+
+const P = PROVISIONAL_PRICING;
+export const STARTING_EXTRA_CLP = P.extras[P.startingTreatment];
+export const PRICES = {
+  optical: P.pairBaseClp + STARTING_EXTRA_CLP, blueLight: P.pairBaseClp + P.extras["filtro-azul"], screens: P.screensClp, sun: P.sunClp,
+} as const;

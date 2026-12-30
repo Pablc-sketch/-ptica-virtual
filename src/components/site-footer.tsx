@@ -1,13 +1,20 @@
 import Link from "next/link";
 import { Brand } from "@/components/brand";
+
+const COLS: [string, [string, string][]][] = [
+  ["Comprar", [["/marcos", "Todos los marcos"], ["/marcos?categoria=sol", "Lentes de sol"], ["/sin-aumento", "Para la pantalla"], ["/configurar", "Arma tus lentes"], ["/probador", "Probador"]]],
+  ["Ayuda", [["/como-funciona", "Cómo funciona"], ["/guia", "Leer tu receta"], ["/cristales", "Cristales y precios"], ["/ayuda", "Preguntas"], ["/privacidad", "Privacidad"]]],
+];
 export function SiteFooter() {
- return <footer className="site-footer"><div className="container-page">
-  <div className="footer-top"><p className="footer-motto">Visión sin fronteras</p><Link href="/marcos" className="arrow-link">Ver marcos</Link></div>
-  <div className="footer-grid">
-   <div><Link href="/" aria-label="Óptica Global, Visión sin fronteras, inicio"><Brand /></Link><p>Óptica online. Lentes con tu receta, de sol y para pantallas, despachados a tu casa.</p></div>
-   <nav aria-label="Pie"><Link href="/marcos">Marcos</Link><Link href="/configurar">Arma tus lentes</Link><Link href="/cristales">Cristales y precios</Link><Link href="/probador">Probador</Link><Link href="/mi-cuenta">Mi cuenta</Link><Link href="/comparar">Comparar</Link><Link href="/ayuda">Ayuda</Link><a href="https://wa.me/56975512281" target="_blank" rel="noopener noreferrer">WhatsApp</a><Link href="/como-funciona">Cómo funciona</Link><Link href="/privacidad">Privacidad</Link></nav>
-   <p>¿Tienes una receta nueva? Elige tus cristales y adjunta una foto desde tu cuenta.</p>
-  </div>
-  <div className="footer-bottom"><span>Óptica Global, Santiago de Chile</span></div>
- </div></footer>;
+  return (
+    <footer className="ft">
+      <div className="wrap">
+        <div className="ft-main"><p>¿Te quedó una duda? Escríbenos y te respondemos.</p><a href="https://wa.me/56975512281" target="_blank" rel="noopener noreferrer" className="btn-solid is-light">Abrir WhatsApp</a></div>
+        <div className="ft-cols">
+          {COLS.map(([t, l]) => <nav key={t} aria-label={t}><h2>{t}</h2>{l.map(([h, n]) => <Link key={h} href={h}>{n}</Link>)}</nav>)}
+          <div className="ft-brand"><Link href="/" aria-label="Óptica Global, inicio"><Brand /></Link><p>Óptica online de Santiago de Chile. Lentes con tu receta, de sol y para la pantalla.</p></div>
+        </div>
+      </div>
+    </footer>
+  );
 }

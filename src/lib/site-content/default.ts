@@ -1,0 +1,38 @@
+import type { SiteContent } from "./types";
+
+const scene = (file: string, alt: string, focal: [number, number] = [50, 50]) => ({ src: `/products/${file}.webp`, alt, focal, staged: true });
+
+export const DEFAULT_CONTENT: SiteContent = {
+  announcement: null,
+  hero: {
+    title: "Elige bien. Los vas a usar todos los días.",
+    text: "Marco y cristales con tu receta, desde {precio}.",
+    cta: { label: "Ver los marcos", href: "/marcos" },
+    secondary: { label: "Probármelos", href: "/probador" },
+    autoplayMs: 6500,
+    slides: [
+      { id: "riviera", productSlug: "cat-eye-ambar", color: null, word: "Riviera", tone: "salvia", visible: true },
+      { id: "sicilia", productSlug: "sol-sicilia", color: "Dorado con verde", word: "Sicilia", tone: "rosado", visible: true },
+      { id: "manhattan", productSlug: "optico-manhattan", color: "Azul noche con dorado", word: "Manhattan", tone: "miel", visible: true },
+      { id: "perla", productSlug: "optico-perla", color: "Fucsia nacarado", word: "Perla", tone: "menta", visible: true },
+    ],
+  },
+  sections: (["hero", "novedades", "materiales", "colecciones", "probador", "cristales", "pasos"] as const).map((id) => ({ id, visible: true })),
+  showcase: {
+    title: "Míralos de cerca",
+    tiles: [
+      { productSlug: "cat-eye-ambar", color: null, size: "escena", media: scene("riviera-ambiente", "Marco Riviera sobre piedra clara, con sol de lado", [50, 60]) },
+      { productSlug: "optico-bauhaus", color: "Dorado rosa", size: "marco", media: null },
+      { productSlug: "sol-riva", color: "Plateado con celeste", size: "marco", media: null },
+      { productSlug: "optico-oslo", color: "Lila translúcido", size: "marco", media: null },
+      { productSlug: "cat-eye-mosaico", color: null, size: "escena", media: scene("brera-angulo", "Marco Brera de lado, sobre fondo azul", [50, 50]) },
+    ],
+  },
+  closeup: { title: "Un marco, tres ánimos", text: "Perla cambia completo con el color. Tócalos y míralo de cerca.", productSlug: "optico-perla" },
+  collections: [
+    { slug: "ojo-de-gato", title: "Ojo de gato", text: "Punta hacia arriba. Levantan la mirada.", href: "/marcos?forma=cat-eye", cover: scene("ctx-optico-perla-1", "Marco Perla fucsia junto a peonías", [55, 60]), productSlugs: ["cat-eye-ambar", "cat-eye-mosaico", "optico-perla", "sol-azzurra"], visible: true },
+    { slug: "metal-fino", title: "Metal fino", text: "Livianos y sobrios, para la pega y para todo.", href: "/marcos?categoria=hombre", cover: scene("ctx-optico-bauhaus-1", "Marco Bauhaus sobre un cuaderno, con luz de ventana", [68, 48]), productSlugs: ["optico-bauhaus", "optico-kensington", "optico-camden", "optico-chelsea", "optico-manhattan"], visible: true },
+    { slug: "de-sol", title: "De sol", text: "Dorado, verde, celeste. El verano ya llegó.", href: "/marcos?categoria=sol", cover: scene("ctx-sol-sicilia-1", "Lentes de sol Sicilia sobre madera, junto a limones", [48, 58]), productSlugs: ["sol-sicilia", "sol-riva", "ovalo-negro"], visible: true },
+    { slug: "pantalla", title: "Para la pantalla", text: "Filtro azul y sin aumento. No necesitas receta.", href: "/sin-aumento", cover: scene("ctx-optico-oslo-1", "Marco Oslo negro sobre un escritorio", [50, 55]), productSlugs: ["optico-oslo"], visible: true },
+  ],
+};

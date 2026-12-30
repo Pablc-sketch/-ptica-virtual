@@ -1,100 +1,127 @@
-import "./portada.css";
 import Image from "next/image";
 import Link from "next/link";
 import { cache, Suspense } from "react";
-import { FrameDuel } from "@/components/frame-duel";
-import { FrameShelf } from "@/components/frame-shelf";
-import { FrameTurn } from "@/components/frame-turn";
-import { LensJourney } from "@/components/lens-journey";
-import { Price } from "@/components/price";
-import { TryBanner } from "@/components/try-banner";
+import { Collections } from "@/components/estudio/collections";
+import { ColorCloseup } from "@/components/estudio/color-closeup";
+import { HeroStage, type HeroFrame } from "@/components/estudio/hero-stage";
+import { Tile } from "@/components/estudio/tile";
 import { getPublishedProducts } from "@/lib/catalog";
-import { PRICES } from "@/lib/store-price";
+import type { CatalogProduct } from "@/lib/catalog-types";
+import { clp } from "@/lib/format";
+import { productPrice } from "@/lib/product-price";
+import { getSiteContent, type SiteContent } from "@/lib/site-content";
+import { getStorePricing } from "@/lib/store-price";
+import { TONES, toneFor } from "@/lib/studio";
 
 const WHATSAPP = "https://wa.me/56975512281";
-const PRICE_ROWS = [
-  { name: "Con tu receta", clp: PRICES.optical, text: "Marco y cristales con antirreflejo, para lejos o para cerca.", href: "/configurar" },
-  { name: "Con receta y filtro azul", clp: PRICES.blueLight, text: "Lo mismo, con filtro de luz azul en vez de antirreflejo.", href: "/configurar" },
-  { name: "Para pantallas, sin aumento", clp: PRICES.screens, text: "Marco y cristales con filtro azul. No necesitas receta.", href: "/sin-aumento" },
-  { name: "De sol", clp: PRICES.sun, text: "El par completo, con sus cristales de color y sin aumento.", href: "/marcos?categoria=sol" },
-];
+const load = cache(() => getPublishedProducts().catch(() => [] as CatalogProduct[]));
+const shortName = (n: string) => n.split(" · ")[0];
+
+function look(p: CatalogProduct, color: string | null) {
+  const v = p.variants?.find((x) => x.name === color) ?? p.variants?.[0];
+  const front = v?.front ?? p.images[0];
+  return { front, back: v?.back ?? null, color: v?.name ?? p.color, href: `/marcos/${p.slug}${v ? `?color=${v.id}` : ""}` };
+}
+
+async function Hero({ c }: { c: SiteContent }) {
+  const [products, pricing] = await Promise.all([load(), getStorePricing()]);
+  const frames = c.hero.slides.filter((s) => s.visible).flatMap((s): HeroFrame[] => {
+    const p = products.find((x) => x.slug === s.productSlug);
+    if (!p) return [];
+    const l = look(p, s.color);
+    return [{ id: s.id, word: s.word, tone: TONES[s.tone], src: l.front.url, alt: `Marco ${shortName(p.name)}${l.color ? `, ${l.color.toLowerCase()}` : ""}`, href: l.href, name: shortName(p.name), price: productPrice(p).text }];
+  });
+  const from = clp(pricing.pairBaseClp + pricing.extras[pricing.startingTreatment]);
+  const copy = (
+    <>
+      <h1>{c.hero.title}</h1>
+      <p>{c.hero.text.replace("{precio}", from)}</p>
+      <div className="hs-cta"><Link href={c.hero.cta.href} className="btn-solid">{c.hero.cta.label}</Link>{c.hero.secondary && <Link href={c.hero.secondary.href} className="lnk">{c.hero.secondary.label}</Link>}</div>
+    </>
+  );
+  return frames.length ? <HeroStage frames={frames} autoplayMs={c.hero.autoplayMs}>{copy}</HeroStage> : <section className="wrap hs-plain">{copy}</section>;
+}
+
+async function Showcase({ c }: { c: SiteContent }) {
+  const products = await load();
+  const opt = products.filter((p) => p.use !== "solar").length, sun = products.length - opt;
+  const tiles = c.showcase.tiles.flatMap((t) => { const p = products.find((x) => x.slug === t.productSlug); return p ? [{ t, p, l: look(p, t.color) }] : []; });
+  if (!tiles.length) return null;
+  return (
+    <section className="wrap sc" aria-labelledby="sc-title">
+      <header><h2 id="sc-title">{c.showcase.title}</h2><p>{opt} marcos ópticos y {sun} de sol. <Link href="/marcos" className="lnk">Verlos todos</Link></p></header>
+      <div className="sc-grid">
+        {tiles.map(({ t, p, l }) => t.size === "escena" && t.media ? (
+          <Link key={p.id} href={l.href} className="sc-scene">
+            <span><Image src={t.media.src} alt={t.media.alt} fill sizes="(max-width: 760px) 100vw, 58vw" style={{ objectPosition: `${t.media.focal[0]}% ${t.media.focal[1]}%` }} />{t.media.staged && <small>Imagen ambientada</small>}</span>
+            <span className="tl-meta"><strong>{shortName(p.name)}</strong><span>{productPrice(p).text}</span>{l.color && <small>{l.color}</small>}</span>
+          </Link>
+        ) : (
+          <Tile key={p.id} href={l.href} name={shortName(p.name)} detail={l.color} price={productPrice(p).text} tone={TONES[toneFor(l.color)]} front={l.front.url} back={l.back?.url} alt={l.front.alt} sizes="(max-width: 760px) 100vw, 40vw" />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+async function Closeup({ c }: { c: SiteContent }) {
+  const p = (await load()).find((x) => x.slug === c.closeup.productSlug);
+  const colors = (p?.variants ?? []).filter((v) => v.front).map((v) => ({ id: v.id, name: v.name, tone: TONES[toneFor(v.name)], src: v.front!.url, alt: v.front!.alt }));
+  return p && colors.length > 1 ? <ColorCloseup title={c.closeup.title} text={c.closeup.text} href={`/marcos/${p.slug}`} colors={colors} /> : null;
+}
+
+async function Prices() {
+  const p = await getStorePricing();
+  const rows = [
+    ["Con tu receta", "Marco y cristales antirreflejo, para lejos o para cerca.", p.pairBaseClp + p.extras.antirreflejo, "/configurar"],
+    ["Con receta y filtro azul", "Lo mismo, con filtro de luz azul en vez de antirreflejo.", p.pairBaseClp + p.extras["filtro-azul"], "/configurar"],
+    ["Para la pantalla", "Marco y cristales con filtro azul, sin aumento.", p.screensClp, "/sin-aumento"],
+    ["De sol", "El par completo, con sus cristales de color.", p.sunClp, "/marcos?categoria=sol"],
+  ] as const;
+  return (
+    <section className="wrap pr" aria-labelledby="pr-title">
+      <h2 id="pr-title">Esto cuesta el par completo</h2>
+      <ul>{rows.map(([n, d, v, h]) => <li key={n}><Link href={h}><strong>{n}</strong><span>{d}</span><b>{clp(v)}</b></Link></li>)}</ul>
+      <p className="fine">Precios desde. El envío va aparte. Si tu graduación necesita un cristal especial, te avisamos antes de fabricar.</p>
+    </section>
+  );
+}
+
 const STEPS = [
-  ["Elige tu marco", "Pruébatelo en una foto si tienes dudas."],
-  ["Mándanos tu receta", "Con una foto basta. Solo la ves tú y quien la revisa."],
-  ["Te confirmamos el total", "Precio final, envío y plazo, antes de que pagues."],
-  ["Te llegan a la casa", "Preparamos tus cristales y los despachamos."],
+  ["Elige tu marco", "Si dudas, míratelo puesto en una foto."],
+  ["Manda tu receta", "Una foto basta. Solo la ves tú y quien la revisa."],
+  ["Aprueba el total", "Precio final, envío y plazo, antes de pagar."],
+  ["Recíbelos en tu casa", "Montamos los cristales y te los despachamos."],
 ];
 const FAQ = [
-  ["¿Y si mi receta no trae la distancia pupilar?", <>Igual puedes partir. Es la distancia entre tus pupilas y te ayudamos a obtenerla. <Link href="/guia#dp">Qué es la distancia pupilar</Link></>],
-  ["¿El precio puede subir?", "Sí, si tu graduación necesita un cristal especial. Te avisamos antes de fabricar y decides tú."],
-  ["¿Cuánto cuesta el envío?", "Se cobra aparte y depende de tu comuna. Te confirmamos el costo y el plazo junto con el total."],
-  ["¿Hacen bifocales y multifocales?", <>Sí, pero se cotizan aparte: hay que medir con el marco puesto, y eso no se puede hacer con una selfie. <a href={WHATSAPP}>Pregunta por WhatsApp</a></>],
-  ["¿Cómo pago?", <>Por ahora el pedido se cierra por WhatsApp. <a href={WHATSAPP}>Escríbenos</a></>],
+  ["Mi receta no trae la distancia pupilar", <>Parte igual. Es la distancia entre tus pupilas y te ayudamos a medirla. <Link href="/guia#dp" className="lnk">Cómo se mide</Link></>],
+  ["¿El precio puede subir?", "Solo si tu graduación necesita un cristal especial. Te avisamos antes de fabricar y tú decides."],
+  ["¿Hacen multifocales?", <>Sí, pero hay que medirte con el marco puesto, así que se cotizan aparte. <a href={WHATSAPP} className="lnk">Pregunta por WhatsApp</a></>],
+  ["¿Cómo pago?", <>Por ahora cerramos el pedido por WhatsApp. <a href={WHATSAPP} className="lnk">Escríbenos</a></>],
 ] as const;
 
-const loadProducts = cache(getPublishedProducts);
-
-async function Duel() {
-  const products = await loadProducts().catch(() => []);
-  return products.length ? <FrameDuel products={products} /> : null;
-}
-
-async function Shelf() {
-  let products;
-  try { products = await loadProducts(); } catch { return <p className="container-page" role="status">No pudimos cargar los marcos. <Link href="/marcos">Abrir el catálogo</Link></p>; }
-  return products.length ? <FrameShelf products={products} /> : null;
-}
-
-// Destaca el primer marco que tenga modelo 3D; mientras no haya ninguno, uno con fotos de sus dos lados.
-async function Turn() {
-  const products = await loadProducts().catch(() => []);
-  const p = products.find((x) => x.modelUrl) ?? products.find((x) => x.slug === "sol-azzurra" && x.variants?.[0]?.back) ?? products.find((x) => x.variants?.[0]?.back);
-  return p ? <FrameTurn p={p} /> : null;
-}
-
-export default function Home() {
+export default async function Home() {
+  const c = await getSiteContent();
+  const on = (id: SiteContent["sections"][number]["id"]) => c.sections.find((s) => s.id === id)?.visible !== false;
   return (
-    <main className="portada">
-      <LensJourney />
-
-      <Suspense fallback={<div id="elige" className="duel-wait container-page" role="status">Cargando marcos…</div>}><Duel /></Suspense>
-
-      <section className="shelf-section" aria-labelledby="shelf-title">
-        <h2 id="shelf-title" className="display container-page">Todos los marcos</h2>
-        <Suspense fallback={<div className="shelf-wait container-page" role="status">Cargando marcos…</div>}><Shelf /></Suspense>
-      </section>
-
-      <Suspense fallback={null}><Turn /></Suspense>
-
-      <TryBanner />
-
-      <section className="prices container-page" aria-labelledby="prices-title">
-        <h2 id="prices-title" className="display">¿Cuánto cuestan?</h2>
-        <ul>
-          {PRICE_ROWS.map((r) => <li key={r.name}><Link href={r.href}><span className="prices-name">{r.name}</span><span className="prices-text">{r.text}</span><Price clp={r.clp} /></Link></li>)}
-        </ul>
-        <p className="prices-note">Son precios iniciales del par completo. El envío se cobra aparte.</p>
-      </section>
-
-      <section className="steps container-page" aria-labelledby="steps-title">
-        <h2 id="steps-title" className="display">Cómo comprar</h2>
-        <ol>{STEPS.map(([t, d]) => <li key={t}><h3>{t}</h3><p>{d}</p></li>)}</ol>
-      </section>
-
-      <section className="screens" aria-labelledby="screens-title">
-        <Image src="/products/ctx-optico-oslo-1.webp" alt="Marco Oslo negro sobre un escritorio, junto a un computador. Imagen ambientada" fill sizes="100vw" className="screens-photo" />
-        <div className="container-page screens-in">
-          <h2 id="screens-title" className="display">¿Todo el día en el computador?</h2>
-          <p>Lentes con filtro azul, sin aumento, desde $38.000. No necesitas receta.</p>
-          <Link href="/sin-aumento" className="btn">Ver lentes para pantalla</Link>
-        </div>
-        <span className="screens-tag">Imagen ambientada</span>
-      </section>
-
-      <section className="faq container-page" aria-labelledby="faq-title">
-        <h2 id="faq-title" className="display">Preguntas frecuentes</h2>
-        <div>{FAQ.map(([q, a]) => <details key={q}><summary>{q}</summary><p>{a}</p></details>)}</div>
-      </section>
+    <main className="st">
+      {on("hero") && <Suspense fallback={<div className="hs hs-wait" role="status"><span className="sr-only">Cargando la portada</span></div>}><Hero c={c} /></Suspense>}
+      {on("novedades") && <Suspense fallback={null}><Showcase c={c} /></Suspense>}
+      {on("materiales") && <Suspense fallback={null}><Closeup c={c} /></Suspense>}
+      {on("colecciones") && <section className="wrap cs" aria-labelledby="cs-title"><h2 id="cs-title">¿Qué andas buscando?</h2><Collections items={c.collections.filter((x) => x.visible)} /></section>}
+      {on("probador") && (
+        <section className="tr" aria-labelledby="tr-title">
+          <div className="tr-photo"><Image src="/products/ctx-optico-manhattan-2.webp" alt="Hombre con el marco Manhattan" fill sizes="(max-width: 860px) 100vw, 60vw" /><small>Imagen ambientada</small></div>
+          <div className="tr-copy"><h2 id="tr-title">Míratelos puestos</h2><p>Con la cámara o con una foto tuya. Todo pasa en tu equipo: no guardamos tu cara ni la mandamos a ninguna parte.</p><Link href="/probador" className="btn-solid is-light">Abrir el probador</Link></div>
+        </section>
+      )}
+      {on("cristales") && <Suspense fallback={null}><Prices /></Suspense>}
+      {on("pasos") && (
+        <section className="wrap pq" aria-labelledby="pq-title">
+          <div><h2 id="pq-title">De tu receta a tu casa</h2><ol>{STEPS.map(([t, d]) => <li key={t}><strong>{t}</strong><span>{d}</span></li>)}</ol></div>
+          <div className="pq-faq">{FAQ.map(([q, a]) => <details key={q}><summary>{q}</summary><p>{a}</p></details>)}</div>
+        </section>
+      )}
     </main>
   );
 }

@@ -5,6 +5,10 @@ import type { CatalogProduct } from "@/lib/catalog-types";
 export { publicStorageUrl } from "@/lib/catalog-adapt";
 export type { CatalogImage, CatalogProduct } from "@/lib/catalog-types";
 
+// Marcos fuera de la tienda por su parecido con diseños de marcas registradas.
+const WITHHELD = new Set(["sol-palazzo", "sol-havana"]);
+const sellable = (p: CatalogProduct) => p.images.length > 0 && !WITHHELD.has(p.slug);
+
 const SELECT =
   "id, slug, name, description, price_clp, pair_base_price_clp, is_sample, use, frame_shape, material, color, gender, lens_width_mm, bridge_mm, temple_mm, " +
   "brands(name), product_images(path, alt, position, verified, kind, variant_id, view), product_models(glb_path, verified), " +
@@ -20,7 +24,7 @@ export async function getPublishedProducts(): Promise<CatalogProduct[]> {
     .limit(200)
     .overrideTypes<Row[], { merge: false }>();
   if (error) throw new Error("catalog_unavailable");
-  return (data ?? []).map(adapt).filter((p) => p.images.length > 0);
+  return (data ?? []).map(adapt).filter(sellable);
 }
 
 // Comparison requests only the chosen published rows, never the entire catalogue.
@@ -28,7 +32,7 @@ export async function getComparisonProducts(ids: string[]): Promise<CatalogProdu
   const supabase = await createClient();
   const {data,error} = await supabase.from("products").select(SELECT).eq("status","published").in("id",ids).limit(3).overrideTypes<Row[], {merge:false}>();
   if (error) throw new Error("catalog_unavailable");
-  return (data ?? []).map(adapt).filter(p=>p.images.length>0);
+  return (data ?? []).map(adapt).filter(sellable);
 }
 
 export async function getPublishedProduct(slug: string): Promise<CatalogProduct | null> {
@@ -43,7 +47,7 @@ export async function getPublishedProduct(slug: string): Promise<CatalogProduct 
   if (error) throw new Error("catalog_unavailable");
   if (!data) return null;
   const p = adapt(data);
-  return p.images.length > 0 ? p : null;
+  return sellable(p) ? p : null;
 }
 
 // Conserva los enlaces antiguos cuando una variante pasa a una publicación propia.
