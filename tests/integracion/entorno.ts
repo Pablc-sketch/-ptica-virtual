@@ -3,7 +3,7 @@ import { createHmac } from "node:crypto";
 
 // Reemplazos para la prueba completa: las dos bases son Postgres locales de verdad y Mercado Pago es una imitación en memoria.
 const PSQL = `${process.env.PG_BIN ?? "/usr/lib/postgresql/16/bin"}/psql`;
-export const STORE_DB = "tienda_it", LENTIA_DB = "lentia_it";
+export const STORE_DB = process.env.STORE_DB ?? "tienda_it", LENTIA_DB = process.env.LENTIA_DB ?? "lentia_it";
 function psql(db: string, sql: string): Promise<string> {
   return new Promise((ok, fail) => {
     const p = execFile(PSQL, ["-d", db, "-X", "-q", "-t", "-A", "-v", "ON_ERROR_STOP=1", "-v", "VERBOSITY=verbose"], { maxBuffer: 1e7 }, (e, out, err) => (e ? fail(new Error(err || e.message)) : ok(out.trim())));
@@ -41,7 +41,8 @@ type Pay = { id: number; status: string; external_reference: string; transaction
 const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status });
 export class FakeMercadoPago {
   payments = new Map<string, Pay>(); preferences = new Map<string, { id: string; init_point: string; body: { items: { unit_price: number }[]; external_reference: string } }>(); refunds = new Map<string, { id: number; status: string }>();
-  down = false; loseRefundAnswer = false; private next = 900000001; private clock = Date.now();
+  down = false; loseRefundAnswer = false; private clock = Date.now();
+  constructor(private next = 900000001) {}
   private now() { return new Date((this.clock = Math.max(Date.now(), this.clock + 1))).toISOString(); }
   pay(orderId: string, amount: number, status = "approved", extra: Partial<Pay> = {}): string {
     const id = this.next++, t = this.now();

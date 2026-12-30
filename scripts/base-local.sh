@@ -12,6 +12,7 @@ export PGHOST="$work" PGPORT="${PGPORT:-55433}" PGUSER=postgres
 apagar() { "${as[@]}" "$bin/pg_ctl" -D "$work/data" -m immediate stop >/dev/null 2>&1 || true; }
 trap apagar EXIT
 sql() { "$bin/psql" -v ON_ERROR_STOP=1 -q "$@"; }
+[ -n "${SOLO_SERVIDOR:-}" ] && return 0 # el ensayo de puesta en marcha arma sus propias bases
 sql -d postgres -c 'create database tienda'
 sql -d tienda -f "$here/tests/lib/supabase-local.sql"
 for f in "$here"/supabase/migrations/*.sql; do sql -d tienda -f "$f" >/dev/null 2>"$work/err" || { echo "Falló $f"; cat "$work/err"; exit 1; }; done
