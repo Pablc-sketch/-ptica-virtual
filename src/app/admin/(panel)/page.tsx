@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { getAdmin } from "@/lib/admin";
+import { getStaff } from "@/lib/admin";
 import { totals } from "@/lib/admin/analytics";
 import { ageDays, dayKey, rangeFor } from "@/lib/admin/dates";
 import { isSale } from "@/lib/admin/order-status";
@@ -12,8 +12,9 @@ import { OrderTable } from "@/components/admin/order-table";
 const s = (n: number, one: string, many: string) => (n === 1 ? one : many);
 
 async function Today() {
-  const admin = await getAdmin();
-  const [orders, products, stock, jobs, pending] = await Promise.all([admin.orders(), admin.products(), admin.stock(), admin.jobs(), admin.pending()]);
+  const admin = await getStaff();
+  const boss = admin.role === "admin";
+  const [orders, products, stock, jobs, pending] = await Promise.all([admin.orders(), admin.products(), admin.stock(), boss ? admin.jobs() : [], boss ? admin.pending() : { prescriptions: 0, quotes: 0, drafts: 0 }]);
   const now = new Date(), month = rangeFor("30", now), today = dayKey(now);
   const by = (k: string) => orders.filter((o) => o.status === k);
   const paid = by("paid"), ordered = by("ordered"), shipped = by("shipped");
@@ -38,12 +39,12 @@ async function Today() {
         {todo.length ? <ul className="pn-todo">{todo.map(([n, t1, t2, href, go]) => <li key={href}><Link href={href} className="pn-todo-row"><b>{n}</b><span><strong>{t1}</strong>{t2 && <small>{t2}</small>}</span><em>{go}</em></Link></li>)}</ul>
           : <Empty title="No hay nada pendiente">Aquí aparecen los pedidos por gestionar, las recetas por revisar y el stock bajo.</Empty>}
       </Panel>
-      <dl className="pn-figs">
+      {boss && <dl className="pn-figs">
         <div className="pn-fig"><dt>Vendido hoy</dt><dd>{clp(todaySales.reduce((a, o) => a + o.totalClp, 0))}</dd><p>{todaySales.length} {s(todaySales.length, "pedido", "pedidos")}</p></div>
         <div className="pn-fig"><dt>Últimos 30 días</dt><dd>{clp(t.sales)}</dd><p>{t.orders} {s(t.orders, "pedido pagado", "pedidos pagados")}</p></div>
         <div className="pn-fig"><dt>Margen, 30 días</dt><dd>{t.margin === null ? "Sin datos" : clp(t.margin)}</dd><p>{t.uncosted ? `Faltan costos en ${t.uncosted}` : "Antes de impuestos"}</p></div>
         <div className="pn-fig"><dt>Compra promedio</dt><dd>{t.average === null ? "Sin datos" : clp(t.average)}</dd><p><Link href="/admin/analisis" prefetch={false}>Ver análisis</Link></p></div>
-      </dl>
+      </dl>}
       <Panel id="ultimos" title="Últimos pedidos" end={<Link href="/admin/pedidos" className="pn-btn pn-btn-quiet">Ver todos</Link>}>
         {orders.length ? <OrderTable orders={[...orders].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, 6)} /> : <Empty title="Aún no hay pedidos">El primero aparecerá aquí apenas alguien compre en la tienda.</Empty>}
       </Panel>

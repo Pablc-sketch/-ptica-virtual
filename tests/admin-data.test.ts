@@ -1,10 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { sampleFrameGlb } from "@/lib/admin/frame-glb";
+import { glbBounds, guessAnchors, parseSheet, readGlb } from "@/lib/model3d/glb-tools";
 import type { AdminData } from "@/lib/admin/types";
 
 // Capa real del panel contra una base simulada en memoria: comprueba en qué orden se cobra, se guarda y se publica.
 type Row = Record<string, unknown>;
-const h = vi.hoisted(() => ({ tables: {} as Record<string, Record<string, unknown>[]>, files: new Map<string, Uint8Array>(), log: [] as string[], claim: true as boolean | Error, admin: true, jar: new Map<string, string>() }));
+const h = vi.hoisted(() => ({ tables: {} as Record<string, Record<string, unknown>[]>, files: new Map<string, Uint8Array>(), log: [] as string[], claim: true as boolean | Error, admin: true, role: "admin" as "admin" | "ventas", jar: new Map<string, string>() }));
 
 function query(table: string) {
   let rows = () => h.tables[table] ?? [], patch: Row | null = null, single = false;
@@ -43,7 +44,7 @@ const db = {
     remove: async (p: string[]) => { p.forEach((x) => h.files.delete(`${b}/${x}`)); return { error: null }; },
   }) },
 };
-vi.mock("@/lib/auth", () => ({ requireAdmin: async () => { if (!h.admin) throw new Error("NEXT_REDIRECT"); return { supabase: db, user: { id: "u" } }; } }));
+vi.mock("@/lib/admin/staff", () => ({ requireStaff: async () => { if (!h.admin) throw new Error("NEXT_REDIRECT"); return { supabase: db, user: { id: "u" }, role: h.role }; } }));
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: (k: string) => (h.jar.has(k) ? { value: h.jar.get(k)! } : undefined), set: (k: string, v: string) => void h.jar.set(k, v) }) }));
 
 const P = "aaaa0000-0000-4000-8000-000000000000", J = "ffff0000-0000-4000-8000-000000000009", TASK = "018a210d-8ba4-705c-b111-1f1776f7f578";
@@ -51,7 +52,7 @@ const real = async (): Promise<AdminData> => (await import("@/lib/admin/data-sup
 const web = (f: (url: string, init?: RequestInit) => Response | Promise<Response>) => { const m = vi.fn(async (u: string | URL | Request, i?: RequestInit) => f(String(u), i)); vi.stubGlobal("fetch", m); return m; };
 const job = (v: Row = {}) => ({ id: J, product_id: P, origin: "fotos", license: "propia", status: "borrador", photo_paths: [1, 2, 3].map((n) => `${P}/${J}/${n}.jpg`), options: { texture: "4k", ultra: true }, estimated_credits: 35, consumed_credits: null, provider_task_id: null, progress: 0, draft_path: null, size_bytes: null, error: null, created_at: "2026-12-29T00:00:00Z", submitted_at: null, ...v });
 
-beforeEach(() => { h.tables = { model_jobs: [job()], product_models: [], products: [], store_settings: [{ id: 1 }] }; h.files.clear(); h.log.length = 0; h.claim = true; h.admin = true; h.jar.clear(); vi.unstubAllGlobals(); vi.stubEnv("MESHY_API_KEY", "clave-de-prueba"); });
+beforeEach(() => { h.tables = { model_jobs: [job()], product_models: [], products: [], store_settings: [{ id: 1 }] }; h.files.clear(); h.log.length = 0; h.claim = true; h.admin = true; h.role = "admin"; h.jar.clear(); vi.unstubAllGlobals(); vi.stubEnv("MESHY_API_KEY", "clave-de-prueba"); });
 
 describe("generar en modo real, con Meshy simulado", () => {
   it("sin administración no hay datos", async () => { h.admin = false; await expect(real()).rejects.toThrow("NEXT_REDIRECT"); });
@@ -94,10 +95,47 @@ describe("generar en modo real, con Meshy simulado", () => {
     h.files.set(`modelos-trabajo/${path}`, sampleFrameGlb());
     expect((await (await real()).createJob(add)).ok).toBeTruthy();
   });
+  it("un archivo de otro tamaño que el marco no entra", async () => {
+    const path = `${P}/${J}/modelo.glb`, sheet = (frameWidth: number) => { const mm = { frameWidth, lensWidth: 50, lensHeight: 40, bridge: 18, temple: 145 }; return parseSheet({ origin: "blender", mm, anchors: guessAnchors(mm), assumed: [] }); };
+    const add = (frameWidth: number) => ({ id: J, productId: P, origin: "blender" as const, license: "propia" as const, frame: sheet(frameWidth), options: { texture: "4k", ultra: true } as const, photos: [], draftPath: path, sizeBytes: 10 });
+    const b = glbBounds(readGlb(sampleFrameGlb()).json), width = Math.round((b.max[0] - b.min[0]) * 1000);
+    h.files.set(`modelos-trabajo/${path}`, sampleFrameGlb());
+    expect((await (await real()).createJob(add(width - 12))).error).toContain("no calza"); expect(h.files.size).toBe(0);
+    h.files.set(`modelos-trabajo/${path}`, sampleFrameGlb());
+    expect((await (await real()).createJob(add(width))).ok).toBe("Modelo listo para revisar"); expect(h.tables.model_jobs.at(-1)).toMatchObject({ origin: "blender", status: "revision", estimated_credits: null });
+  });
+  it("solo queda comprobado si no hay partes supuestas", async () => {
+    const at = (assumed: string[]) => { h.tables.model_jobs = [job({ status: "revision", origin: "blender", draft_path: "x.glb", frame: { variantId: null, assumed } })]; h.tables.product_models = []; h.files.set("modelos-trabajo/x.glb", new Uint8Array(4)); };
+    at(["Curva de las varillas"]); expect((await (await real()).reviewJob(J, true, true)).error).toContain("supuestas"); expect(h.tables.product_models).toHaveLength(0);
+    at(["Curva de las varillas"]); await (await real()).reviewJob(J, true); expect(h.tables.product_models[0]).toMatchObject({ accuracy: "referencial" });
+    at([]); await (await real()).reviewJob(J, true, true); expect(h.tables.product_models[0]).toMatchObject({ accuracy: "comprobado" });
+  });
+  it("mientras la compra no esté conectada, no se ofrece devolver desde aquí", async () => {
+    const a = await real(); expect((await a.money("o")).ready).toBe(false); expect((await a.refund({ id: J, orderId: "o", paymentId: "1", amountClp: 1000, reason: "x" })).error).toContain("No se devolvió nada");
+    h.role = "ventas"; const v = await real(); expect(await v.money("o")).toEqual({ ready: false, payments: [], refunds: [] }); expect((await v.refund({ id: J, orderId: "o", paymentId: "1", amountClp: 1000, reason: "x" })).error).toContain("Solo un administrador");
+  });
 });
 
 describe("versión de prueba completa", () => {
   const demo = async () => (await import("@/lib/admin/data-demo")).demoData();
+  it("devolver no pasa de lo pagado, no se repite y cierra el pedido al completarse", async () => {
+    let a = await demo(); const o = (await a.orders()).find((x) => x.status === "paid" && x.paymentId)!, ask = (id: string, amountClp: number) => ({ id, orderId: o.id, paymentId: o.paymentId!, amountClp, reason: "Llegó con un detalle" });
+    expect((await a.refund(ask("r1", o.totalClp + 1))).error).toContain("más de lo que queda");
+    await a.refund(ask("r1", 5000)); a = await demo(); await a.refund(ask("r1", 5000)); a = await demo();
+    expect((await a.money(o.id)).refunds.map((r) => r.amountClp)).toEqual([5000]); expect((await a.order(o.id))!.order.status).toBe("paid");
+    await a.refund(ask("r2", o.totalClp - 5000)); a = await demo(); expect((await a.order(o.id))!.order.status).toBe("cancelled");
+  });
+  it("portada: borrador, publicar, volver atrás y registro", async () => {
+    let a = await demo(); const body = structuredClone((await a.content()).published!.body); body.hero.title = "Título nuevo";
+    await a.saveDraft(body); a = await demo(); expect((await a.content()).published!.body.hero.title).not.toBe("Título nuevo"); expect((await a.content()).draft!.body.hero.title).toBe("Título nuevo");
+    await a.publishDraft(); a = await demo(); const c = await a.content(); expect(c.published!.body.hero.title).toBe("Título nuevo"); expect(c.draft).toBeNull(); expect(c.history).toHaveLength(1);
+    await a.restoreContent(c.history[0].id); a = await demo(); expect((await a.content()).published!.body.hero.title).not.toBe("Título nuevo"); expect((await a.audit()).filter((e) => e.table === "site_content")).toHaveLength(3);
+  });
+  it("permisos y Google se guardan en la prueba", async () => {
+    let a = await demo(); const me = (await a.members()).find((m) => m.you)!; expect((await a.setRole(me.email, "ventas")).error).toContain("tu propio permiso");
+    await a.setRole("otra@example.com", "ventas"); await a.saveSeo(P, { title: "Un título", description: null, sortOrder: 3, tags: ["metal"] }); a = await demo();
+    expect((await a.members()).some((m) => m.email === "otra@example.com")).toBe(true); expect((await a.seo()).find((x) => x.productId === P)).toMatchObject({ title: "Un título", sortOrder: 3, tags: ["metal"] });
+  });
   it("los cambios se mantienen entre visitas sin tocar la red", async () => {
     const f = web(() => { throw new Error("la prueba no debe salir a la red"); });
     let a = await demo();

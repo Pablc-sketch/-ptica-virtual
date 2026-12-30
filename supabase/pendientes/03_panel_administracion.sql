@@ -1,8 +1,26 @@
--- PENDIENTE, NO APLICADA. Panel de administración: historial y despacho de pedidos, costos, stock y motor 3D.
+-- PENDIENTE, NO APLICADA. Panel de administración: roles, historial y despacho de pedidos, costos, stock, motor 3D,
+-- portada editable, datos para Google, registro de cambios y visitas anónimas.
 -- Solo proyecto optica-virtual. No toca Lentia, recetas, usuarios ni permisos de administración.
 -- Se aplica JUNTO con el despliegue del panel nuevo: quita el cambio directo de estado que usaba el panel anterior.
 -- Prueba: tests/panel-administracion.sql (Postgres local, ver docs/panel-administracion.md).
 begin;
+
+-- ---------- Roles ----------
+-- admin: todo. ventas: pedidos y stock, sin costos, recetas, precios, publicación ni personas. customer: sin panel.
+-- Esta migración NO cambia el permiso de nadie: solo permite que exista "ventas".
+alter table public.profiles drop constraint profiles_role_check;
+alter table public.profiles add constraint profiles_role_check check (role in ('admin', 'ventas', 'customer'));
+create or replace function public.panel_role()
+returns text language sql stable security definer set search_path = ''
+as $$ select p.role from public.profiles p where p.id = (select auth.uid()) and p.role in ('admin', 'ventas'); $$;
+create or replace function public.is_staff()
+returns boolean language sql stable security definer set search_path = '' as $$ select coalesce(public.panel_role() is not null, false); $$;
+-- Quién puede mirar pedidos. La usa también la migración de compras.
+create or replace function public.can_view_orders()
+returns boolean language sql stable security definer set search_path = '' as $$ select public.is_staff(); $$;
+revoke all on function public.panel_role(), public.is_staff(), public.can_view_orders() from public;
+grant execute on function public.panel_role(), public.is_staff(), public.can_view_orders() to anon, authenticated;
+create policy "ventas lee pedidos" on public.store_orders for select to authenticated using ((select public.can_view_orders()));
 
 -- ---------- Ajustes y costos (solo administración) ----------
 create table public.store_settings (
@@ -88,7 +106,7 @@ create unique index stock_movements_once_per_order on public.stock_movements (or
 create table public.model_jobs (
   id uuid primary key default gen_random_uuid(),
   product_id uuid not null references public.products (id) on delete cascade,
-  origin text not null check (origin in ('fotos', 'archivo')),
+  origin text not null check (origin in ('fotos', 'archivo', 'blender')),
   license text not null check (license in ('propia', 'cc-by-meshy')),
   status text not null default 'borrador'
     check (status in ('borrador', 'enviando', 'generando', 'revision', 'aprobado', 'rechazado', 'fallido', 'incierto')),
@@ -98,6 +116,7 @@ create table public.model_jobs (
   consumed_credits integer check (consumed_credits >= 0),
   provider_task_id text check (provider_task_id is null or provider_task_id ~ '^[A-Za-z0-9_-]{8,80}$'),
   progress integer not null default 0 check (progress between 0 and 100),
+  frame jsonb check (frame is null or (jsonb_typeof(frame) = 'object' and pg_column_size(frame) < 20000)), -- medidas, anclajes y partes supuestas
   draft_path text check (draft_path is null or draft_path ~* '\.glb$'),
   size_bytes bigint check (size_bytes >= 0),
   error text check (error is null or char_length(error) <= 300),
@@ -110,10 +129,18 @@ create table public.model_jobs (
 create index model_jobs_created_idx on public.model_jobs (created_at desc);
 create unique index model_jobs_provider_task on public.model_jobs (provider_task_id) where provider_task_id is not null;
 
+-- Un modelo por color. Los de antes quedan como "sin color" y siguen siendo únicos por marco.
 alter table public.product_models
-  add column origin text not null default 'archivo' check (origin in ('fotos', 'archivo')),
+  add column variant_id uuid references public.product_variants (id) on delete cascade,
+  add column origin text not null default 'archivo' check (origin in ('fotos', 'archivo', 'blender')),
   add column license text not null default 'propia' check (license in ('propia', 'cc-by-meshy')),
-  add column job_id uuid references public.model_jobs (id) on delete set null;
+  add column accuracy text not null default 'referencial' check (accuracy in ('referencial', 'comprobado')),
+  add column frame jsonb,
+  add column job_id uuid references public.model_jobs (id) on delete set null,
+  -- El probador usa medidas: no puede haber "comprobado" sin ellas.
+  drop constraint product_models_product_id_key,
+  add constraint product_models_one_per_color unique nulls not distinct (product_id, variant_id),
+  add constraint product_models_checked check (accuracy = 'referencial' or frame is not null);
 
 -- ---------- Seguridad de filas: todo lo nuevo es solo administración ----------
 do $$ declare t text; begin
@@ -122,6 +149,9 @@ do $$ declare t text; begin
     execute format('revoke all on public.%I from public, anon, authenticated', t);
     execute format('grant select on public.%I to authenticated', t);
     execute format('create policy "solo administracion lee" on public.%I for select to authenticated using ((select public.is_admin()))', t);
+  end loop;
+  foreach t in array array['store_order_events','stock_items','stock_movements'] loop
+    execute format('create policy "ventas lee" on public.%I for select to authenticated using ((select public.is_staff()))', t);
   end loop;
   -- Escritura directa solo donde no hay reglas que saltarse. Stock e historial cambian únicamente por las funciones de abajo.
   foreach t in array array['store_settings','product_costs','store_order_private','model_jobs'] loop
@@ -198,7 +228,10 @@ returns text language plpgsql security definer set search_path = '' as $$
 declare o public.store_orders; v_note text := nullif(btrim(coalesce(p_note, '')), ''); v_carrier text := nullif(btrim(coalesce(p_carrier, '')), '');
   v_tracking text := nullif(btrim(coalesce(p_tracking, '')), '');
 begin
-  if not public.is_admin() then raise exception 'not_admin' using errcode = '42501'; end if;
+  if not public.is_staff() then raise exception 'not_admin' using errcode = '42501'; end if;
+  -- Ventas prepara y despacha. Cobrar a mano, cancelar o corregir hacia atrás es del administrador.
+  if not public.is_admin() and (p_expected, p_to) not in (('paid', 'ordered'), ('paid', 'shipped'), ('ordered', 'shipped'), ('shipped', 'delivered')) then
+    raise exception 'not_admin' using errcode = '42501'; end if;
   select * into o from public.store_orders where id = p_order for update;
   if not found then raise exception 'not_found' using errcode = 'P0002'; end if;
   if o.status is distinct from p_expected then raise exception 'status_conflict' using errcode = '40001'; end if;
@@ -229,7 +262,7 @@ create or replace function public.admin_move_stock(p_product uuid, p_variant uui
 returns integer language plpgsql security definer set search_path = '' as $$
 declare i public.stock_items; v_new integer; v_prev integer; v_reason text := nullif(btrim(coalesce(p_reason, '')), '');
 begin
-  if not public.is_admin() then raise exception 'not_admin' using errcode = '42501'; end if;
+  if not public.is_staff() then raise exception 'not_admin' using errcode = '42501'; end if;
   if p_request is null then raise exception 'request_required' using errcode = '22023'; end if;
   if p_kind is null or p_kind not in ('entrada', 'salida', 'ajuste') then raise exception 'invalid_kind' using errcode = '22023'; end if;
   if p_quantity is null or p_quantity < (case when p_kind = 'ajuste' then 0 else 1 end) or p_quantity > 10000 then raise exception 'invalid_quantity' using errcode = '22023'; end if;
@@ -288,5 +321,212 @@ on conflict (id) do nothing;
 create policy "modelos en trabajo solo administracion" on storage.objects for all to authenticated
   using (bucket_id = 'modelos-trabajo' and (select public.is_admin()))
   with check (bucket_id = 'modelos-trabajo' and (select public.is_admin()));
+
+-- ---------- Personas del panel ----------
+create or replace function public.admin_list_staff()
+returns table (id uuid, email text, full_name text, role text, created_at timestamptz) language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not public.is_admin() then raise exception 'not_admin' using errcode = '42501'; end if;
+  return query select p.id, u.email::text, p.full_name, p.role, p.created_at from public.profiles p join auth.users u on u.id = p.id
+    where p.role in ('admin', 'ventas') order by p.role, u.email;
+end; $$;
+-- Nadie se cambia a sí mismo y siempre queda un administrador.
+create or replace function public.admin_set_role(p_email text, p_role text)
+returns void language plpgsql security definer set search_path = '' as $$
+declare v_id uuid; v_old text;
+begin
+  if not public.is_admin() then raise exception 'not_admin' using errcode = '42501'; end if;
+  if p_role is null or p_role not in ('admin', 'ventas', 'customer') then raise exception 'invalid_role' using errcode = '22023'; end if;
+  perform pg_advisory_xact_lock(hashtext('panel.roles'));
+  select p.id, p.role into v_id, v_old from public.profiles p join auth.users u on u.id = p.id
+    where lower(u.email) = lower(btrim(p_email)) and u.email_confirmed_at is not null;
+  if v_id is null then raise exception 'no_account' using errcode = 'P0002'; end if;
+  if v_id = auth.uid() then raise exception 'own_role' using errcode = '22023'; end if;
+  if v_old = 'admin' and p_role <> 'admin' and (select count(*) from public.profiles where role = 'admin') < 2 then raise exception 'last_admin' using errcode = '22023'; end if;
+  update public.profiles set role = p_role where id = v_id;
+end; $$;
+revoke all on function public.admin_list_staff(), public.admin_set_role(text, text) from public, anon;
+grant execute on function public.admin_list_staff(), public.admin_set_role(text, text) to authenticated;
+
+-- ---------- Portada editable ----------
+-- Cada publicación es una fila nueva. Volver atrás publica una copia de la versión elegida: el historial no se reescribe.
+create table public.site_content (
+  id bigint generated always as identity primary key,
+  status text not null check (status in ('borrador', 'publicado', 'anterior')),
+  body jsonb not null check (jsonb_typeof(body) = 'object' and octet_length(body::text) <= 60000),
+  copied_from bigint references public.site_content (id) on delete set null,
+  created_by uuid references auth.users (id) on delete set null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  published_at timestamptz,
+  check ((status = 'borrador') = (published_at is null))
+);
+create unique index site_content_one_draft on public.site_content (status) where status = 'borrador';
+create unique index site_content_one_live on public.site_content (status) where status = 'publicado';
+alter table public.site_content enable row level security;
+revoke all on public.site_content from public, anon, authenticated;
+grant select on public.site_content to authenticated;
+create policy "solo administracion lee" on public.site_content for select to authenticated using ((select public.is_admin()));
+-- La tienda lee solo lo publicado y sin saber quién lo escribió.
+create or replace function public.store_content()
+returns jsonb language sql stable security definer set search_path = '' as $$ select body from public.site_content where status = 'publicado'; $$;
+revoke all on function public.store_content() from public;
+grant execute on function public.store_content() to anon, authenticated;
+
+create or replace function public.admin_save_content(p_body jsonb)
+returns bigint language plpgsql security definer set search_path = '' as $$
+declare v_id bigint;
+begin
+  if not public.is_admin() then raise exception 'not_admin' using errcode = '42501'; end if;
+  if p_body is null or jsonb_typeof(p_body) <> 'object' then raise exception 'invalid_content' using errcode = '22023'; end if;
+  if octet_length(p_body::text) > 60000 then raise exception 'content_too_big' using errcode = '22023'; end if;
+  insert into public.site_content (status, body, created_by) values ('borrador', p_body, auth.uid())
+  on conflict (status) where status = 'borrador' do update set body = excluded.body, created_by = excluded.created_by, updated_at = now(), copied_from = null returning id into v_id;
+  return v_id;
+end; $$;
+create or replace function public.admin_publish_content(p_version bigint default null) -- null: el borrador
+returns bigint language plpgsql security definer set search_path = '' as $$
+declare v public.site_content; v_id bigint;
+begin
+  if not public.is_admin() then raise exception 'not_admin' using errcode = '42501'; end if;
+  perform pg_advisory_xact_lock(hashtext('panel.portada'));
+  if p_version is null then select * into v from public.site_content where status = 'borrador' for update;
+    if not found then raise exception 'draft_missing' using errcode = 'P0002'; end if;
+  else select * into v from public.site_content where id = p_version and status = 'anterior';
+    if not found then raise exception 'not_found' using errcode = 'P0002'; end if;
+  end if;
+  update public.site_content set status = 'anterior' where status = 'publicado';
+  if p_version is null then update public.site_content set status = 'publicado', published_at = now(), created_by = auth.uid() where id = v.id returning id into v_id;
+  else insert into public.site_content (status, body, copied_from, created_by, published_at) values ('publicado', v.body, v.id, auth.uid(), now()) returning id into v_id; end if;
+  return v_id;
+end; $$;
+create or replace function public.admin_discard_content()
+returns void language plpgsql security definer set search_path = '' as $$
+begin
+  if not public.is_admin() then raise exception 'not_admin' using errcode = '42501'; end if;
+  delete from public.site_content where status = 'borrador';
+end; $$;
+revoke all on function public.admin_save_content(jsonb), public.admin_publish_content(bigint), public.admin_discard_content() from public, anon;
+grant execute on function public.admin_save_content(jsonb), public.admin_publish_content(bigint), public.admin_discard_content() to authenticated;
+
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values ('contenido-tienda', 'contenido-tienda', true, 5242880, array['image/webp', 'image/jpeg', 'image/avif']) on conflict (id) do nothing;
+create policy "fotos de portada solo administracion" on storage.objects for all to authenticated
+  using (bucket_id = 'contenido-tienda' and (select public.is_admin())) with check (bucket_id = 'contenido-tienda' and (select public.is_admin()));
+
+-- ---------- Datos para Google y orden del catálogo ----------
+create table public.product_seo (
+  product_id uuid primary key references public.products (id) on delete cascade,
+  title text check (title is null or char_length(title) between 5 and 60),
+  description text check (description is null or char_length(description) between 20 and 160),
+  sort_order integer check (sort_order between 1 and 10000),
+  tags text[] not null default '{}' check (cardinality(tags) <= 8),
+  updated_at timestamptz not null default now()
+);
+alter table public.product_seo enable row level security;
+revoke all on public.product_seo from public, anon, authenticated;
+grant select on public.product_seo to anon, authenticated;
+grant insert, update on public.product_seo to authenticated;
+-- La persona que visita solo ve los datos de marcos publicados.
+create policy "datos de marcos visibles" on public.product_seo for select to anon, authenticated
+  using ((select public.is_admin()) or exists (select 1 from public.products p where p.id = product_id and p.status = 'published'));
+create policy "solo administracion agrega" on public.product_seo for insert to authenticated with check ((select public.is_admin()));
+create policy "solo administracion edita" on public.product_seo for update to authenticated using ((select public.is_admin())) with check ((select public.is_admin()));
+create trigger product_seo_touch before update on public.product_seo for each row execute function public.touch_updated_at();
+
+-- ---------- Registro de cambios ----------
+-- Solo se agrega: no hay permiso para editar ni borrar, tampoco para administración. No registra recetas ni datos de clientes.
+create table public.admin_audit (
+  id bigint generated always as identity primary key,
+  at timestamptz not null default now(),
+  actor_id uuid references auth.users (id) on delete set null,
+  table_name text not null,
+  row_id text,
+  action text not null check (action in ('crea', 'cambia', 'borra')),
+  subject text,
+  changes jsonb not null default '[]'
+);
+create index admin_audit_at_idx on public.admin_audit (id desc);
+alter table public.admin_audit enable row level security;
+revoke all on public.admin_audit from public, anon, authenticated;
+grant select on public.admin_audit to authenticated;
+create policy "solo administracion lee" on public.admin_audit for select to authenticated using ((select public.is_admin()));
+create or replace function private.audit_row()
+returns trigger language plpgsql security definer set search_path = '' as $$
+declare a jsonb := case when tg_op = 'INSERT' then '{}'::jsonb else to_jsonb(old) end; b jsonb := case when tg_op = 'DELETE' then '{}'::jsonb else to_jsonb(new) end;
+  r jsonb := case when tg_op = 'DELETE' then to_jsonb(old) else to_jsonb(new) end; v_changes jsonb := '[]'; v_subject text; v_product uuid;
+begin
+  if auth.uid() is null then return null; end if; -- tareas del servidor: ya quedan en el historial del pedido
+  if tg_op = 'UPDATE' then
+    select coalesce(jsonb_agg(jsonb_build_object('field', k, 'from', left(a ->> k, 200), 'to', left(b ->> k, 200)) order by k), '[]') into v_changes
+      from jsonb_object_keys(b) k where a -> k is distinct from b -> k and k not in ('updated_at', 'created_at', 'body', 'frame', 'verified_at', 'created_by');
+    if v_changes = '[]'::jsonb and tg_table_name <> 'site_content' then return null; end if;
+  end if;
+  v_product := case when tg_table_name = 'products' then null else nullif(r ->> 'product_id', '')::uuid end;
+  v_subject := case tg_table_name when 'products' then r ->> 'name' when 'store_settings' then 'Costos y topes'
+    when 'site_content' then case r ->> 'status' when 'borrador' then case when tg_op = 'DELETE' then 'Borrador descartado' else 'Borrador guardado' end when 'publicado' then 'Versión ' || (r ->> 'id') || ' publicada' else 'Versión ' || (r ->> 'id') || ' archivada' end
+    when 'profiles' then (select split_part(u.email, '@', 1) || '@…' from auth.users u where u.id = (r ->> 'id')::uuid)
+    else coalesce((select p.name from public.products p where p.id = v_product), 'Marco') || coalesce(', ' || (r ->> 'color_name'), '') end;
+  insert into public.admin_audit (actor_id, table_name, row_id, action, subject, changes)
+  values (auth.uid(), tg_table_name, coalesce(r ->> 'id', r ->> 'product_id'), case tg_op when 'INSERT' then 'crea' when 'UPDATE' then 'cambia' else 'borra' end, left(v_subject, 160), v_changes);
+  return null;
+end; $$;
+revoke all on function private.audit_row() from public, anon, authenticated;
+do $$ declare t text; begin
+  foreach t in array array['products', 'product_variants', 'product_costs', 'product_seo', 'store_settings', 'site_content', 'product_models'] loop
+    execute format('create trigger %I after insert or update or delete on public.%I for each row execute function private.audit_row()', t || '_audit', t);
+  end loop;
+end; $$;
+create trigger profiles_audit after update of role on public.profiles for each row execute function private.audit_row();
+
+-- ---------- Visitas anónimas ----------
+-- Una fila por visita, tipo, marco y día. Sin IP, correo ni cuenta. La clave de visita es aleatoria, cambia cada día y se borra a los 30 días.
+-- Las compras no se registran aquí: se cuentan desde los pedidos pagados, así recargar la página no suma otra venta.
+create table public.store_visits (
+  day date not null default (now() at time zone 'America/Santiago')::date,
+  visit uuid not null,
+  kind text not null check (kind in ('visita', 'ficha', 'probador', 'carrito', 'pago')),
+  product_id uuid references public.products (id) on delete cascade,
+  unique nulls not distinct (day, visit, kind, product_id)
+);
+create table public.store_visit_days (
+  day date not null, kind text not null, product_id uuid references public.products (id) on delete cascade, people integer not null check (people > 0),
+  unique nulls not distinct (day, kind, product_id)
+);
+do $$ declare t text; begin
+  foreach t in array array['store_visits', 'store_visit_days'] loop
+    execute format('alter table public.%I enable row level security', t); execute format('revoke all on public.%I from public, anon, authenticated', t);
+  end loop;
+end; $$;
+create or replace function public.track_visit(p_visit uuid, p_kind text, p_product uuid default null)
+returns void language plpgsql security definer set search_path = '' as $$
+declare v_day date := (now() at time zone 'America/Santiago')::date;
+begin
+  if p_visit is null or p_kind is null or p_kind not in ('visita', 'ficha', 'probador', 'carrito', 'pago') then return; end if;
+  if p_product is not null and not exists (select 1 from public.products where id = p_product and status = 'published') then p_product := null; end if;
+  -- Freno: una misma visita no llena la tabla, ni un día completo pasa de un tope sano para esta tienda.
+  if (select count(*) from public.store_visits where day = v_day and visit = p_visit) >= 80 then return; end if;
+  if (select count(*) from public.store_visits where day = v_day) >= 50000 then return; end if;
+  insert into public.store_visits (day, visit, kind, product_id) values (v_day, p_visit, p_kind, null) on conflict do nothing;
+  if p_product is not null then insert into public.store_visits (day, visit, kind, product_id) values (v_day, p_visit, p_kind, p_product) on conflict do nothing; end if;
+end; $$;
+-- Pasa a totales lo que tiene más de 30 días y borra el detalle.
+create or replace function private.compact_visits()
+returns void language sql security definer set search_path = '' as $$
+  with gone as (delete from public.store_visits where day < (now() at time zone 'America/Santiago')::date - 30 returning day, kind, product_id)
+  insert into public.store_visit_days (day, kind, product_id, people) select day, kind, product_id, count(*) from gone group by 1, 2, 3
+  on conflict (day, kind, product_id) do update set people = public.store_visit_days.people + excluded.people;
+$$;
+create or replace function public.admin_visits(p_from date, p_to date)
+returns table (day date, kind text, product_id uuid, people bigint) language plpgsql security definer set search_path = '' as $$
+begin
+  if not public.is_admin() then raise exception 'not_admin' using errcode = '42501'; end if;
+  perform private.compact_visits();
+  return query select v.day, v.kind, v.product_id, count(*) from public.store_visits v where v.day between p_from and p_to group by 1, 2, 3
+    union all select d.day, d.kind, d.product_id, d.people::bigint from public.store_visit_days d where d.day between p_from and p_to;
+end; $$;
+revoke all on function public.track_visit(uuid, text, uuid), private.compact_visits(), public.admin_visits(date, date) from public, anon, authenticated;
+grant execute on function public.track_visit(uuid, text, uuid) to anon, authenticated;
+grant execute on function public.admin_visits(date, date) to authenticated;
 
 commit;
