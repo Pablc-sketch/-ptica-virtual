@@ -1,6 +1,6 @@
 # Activar Mercado Pago en opticaglobal.cl
 
-> Reemplazado en parte por [compras-y-pagos.md](compras-y-pagos.md), que describe el flujo actual.
+> Reemplazado en parte por [compras-y-pagos.md](compras-y-pagos.md). Para la credencial de prueba, [probar-mercado-pago.md](probar-mercado-pago.md); para la real, [puesta-en-marcha.md](puesta-en-marcha.md).
 
 El checkout usa Checkout Pro (Preferences API), con precio leído desde la base y confirmación del pago consultada a Mercado Pago. El formulario no cobra ni marca pedidos como pagados por una respuesta del navegador.
 
