@@ -30,9 +30,9 @@ export const DEFAULT_CONTENT: SiteContent = {
   },
   closeup: { title: "Un marco, tres ánimos", text: "Perla cambia completo con el color. Tócalos y míralo de cerca.", productSlug: "optico-perla" },
   collections: [
-    { slug: "ojo-de-gato", title: "Ojo de gato", text: "Punta hacia arriba. Levantan la mirada.", href: "/marcos?forma=cat-eye", cover: scene("ctx-optico-perla-1", "Marco Perla fucsia junto a peonías", [55, 60]), productSlugs: ["cat-eye-ambar", "cat-eye-mosaico", "optico-perla", "sol-azzurra"], visible: true },
-    { slug: "metal-fino", title: "Metal fino", text: "Livianos y sobrios, para la pega y para todo.", href: "/marcos?categoria=hombre", cover: scene("ctx-optico-bauhaus-1", "Marco Bauhaus sobre un cuaderno, con luz de ventana", [68, 48]), productSlugs: ["optico-bauhaus", "optico-kensington", "optico-camden", "optico-chelsea", "optico-manhattan"], visible: true },
-    { slug: "de-sol", title: "De sol", text: "Dorado, verde, celeste. El verano ya llegó.", href: "/marcos?categoria=sol", cover: scene("ctx-sol-sicilia-1", "Lentes de sol Sicilia sobre madera, junto a limones", [48, 58]), productSlugs: ["sol-sicilia", "sol-riva", "ovalo-negro"], visible: true },
+    { slug: "ojo-de-gato", title: "Ojo de gato", text: "Punta hacia arriba. Levantan la mirada.", href: "/colecciones/ojo-de-gato", cover: scene("ctx-optico-perla-1", "Marco Perla fucsia junto a peonías", [55, 60]), productSlugs: ["cat-eye-ambar", "cat-eye-mosaico", "optico-perla", "sol-azzurra"], visible: true },
+    { slug: "metal-fino", title: "Metal fino", text: "Finos y sobrios. Van a la pega y a todo lo demás.", href: "/colecciones/metal-fino", cover: scene("ctx-optico-bauhaus-1", "Marco Bauhaus sobre un cuaderno, con luz de ventana", [68, 48]), productSlugs: ["optico-bauhaus", "optico-kensington", "optico-camden", "optico-chelsea", "optico-manhattan"], visible: true },
+    { slug: "de-sol", title: "De sol", text: "Dorado, verde, celeste. El verano ya llegó.", href: "/colecciones/de-sol", cover: scene("ctx-sol-sicilia-1", "Lentes de sol Sicilia sobre madera, junto a limones", [48, 58]), productSlugs: ["sol-sicilia", "sol-riva", "ovalo-negro"], visible: true },
     { slug: "pantalla", title: "Para la pantalla", text: "Filtro azul y sin aumento. No necesitas receta.", href: "/sin-aumento", cover: scene("ctx-optico-oslo-1", "Marco Oslo negro sobre un escritorio", [50, 55]), productSlugs: ["optico-oslo"], visible: true },
   ],
 };

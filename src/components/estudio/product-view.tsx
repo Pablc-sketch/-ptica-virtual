@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic";
 import Image from "next/image";
 import Link from "next/link";
-import { useRef, useState, type CSSProperties } from "react";
+import { useId, useRef, useState, type CSSProperties } from "react";
 import { clp } from "@/lib/format";
 import { toggleFavorite, useFavorites } from "@/lib/local-store";
 import { FramePhoto } from "./frame-photo";
@@ -20,6 +20,7 @@ export function ProductView({ id, slug, name, kind, solar, colors, scenes, lense
 }) {
   const [n, setN] = useState(initial);
   const [lens, setLens] = useState(lenses[0]?.id ?? null);
+  const group = useId();
   const [mode, setMode] = useState<"foto" | "3d">("foto");
   const [slide, setSlide] = useState(0);
   const rail = useRef<HTMLDivElement>(null);
@@ -69,8 +70,8 @@ export function ProductView({ id, slug, name, kind, solar, colors, scenes, lense
             <legend>{c.name}<span>{colors.length} colores</span></legend>
             <div>
               {colors.map((k, idx) => (
-                <label key={k.id ?? idx} title={k.name}>
-                  <input type="radio" name="color" checked={idx === n} onChange={() => pick(idx)} />
+                <label key={k.id ?? idx} title={k.name} className={idx === n ? "is-on" : ""}>
+                  <input type="radio" name={`${group}color`} ref={(el) => { if (el) el.checked = idx === n; }} checked={idx === n} onChange={() => pick(idx)} />
                   <span style={{ "--tone": k.tone } as CSSProperties}><FramePhoto src={k.front.url} alt={k.name} sizes="120px" /></span>
                 </label>
               ))}
@@ -82,8 +83,8 @@ export function ProductView({ id, slug, name, kind, solar, colors, scenes, lense
           <fieldset className="pv-lenses">
             <legend>Cristales con tu receta</legend>
             {lenses.map((l) => (
-              <label key={l.id}>
-                <input type="radio" name="cristal" checked={l.id === lens} onChange={() => setLens(l.id)} />
+              <label key={l.id} className={l.id === lens ? "is-on" : ""}>
+                <input type="radio" name={`${group}cristal`} ref={(el) => { if (el) el.checked = l.id === lens; }} checked={l.id === lens} onChange={() => setLens(l.id)} />
                 <span><strong>{l.name}</strong><small>{l.note}</small></span>
                 <b>{clp(l.totalClp)}</b>
               </label>
