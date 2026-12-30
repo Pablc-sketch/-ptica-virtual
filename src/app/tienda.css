@@ -369,3 +369,5 @@ main { min-height:78svh; }
 .pv-turn img { mix-blend-mode:multiply; padding:4% 3%; }
 .pv-turn:active { cursor:grabbing; }
 @media (max-width:960px) { .pv-spin { height:auto; aspect-ratio:1/1; } }
+.ms figcaption b { white-space:nowrap; }
+@media (max-width:620px) { .cl-head { min-height:620px; } .cl-head>img { inset:-16% 0 auto!important; height:116%!important; } }
