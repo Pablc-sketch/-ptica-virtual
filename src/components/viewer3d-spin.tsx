@@ -3,8 +3,8 @@ import { useEffect, useRef, useState } from "react";
 import { spinUrls, type FrameModel } from "@/lib/model3d/frame-model";
 
 /** Giro con imágenes renderizadas en Blender: se arrastra, se usa con flechas y no necesita tarjeta gráfica. */
-export function FrameSpin({ spin, name, className }: { spin: NonNullable<FrameModel["spin"]>; name: string; className?: string }) {
-  const urls = spinUrls(spin), [i, setI] = useState(0), [got, setGot] = useState(0), [failed, setFailed] = useState(false);
+export function FrameSpin({ spin, name, className, start = 0 }: { spin: NonNullable<FrameModel["spin"]>; name: string; className?: string; start?: number }) {
+  const urls = spinUrls(spin), [i, setI] = useState(start % spin.count), [got, setGot] = useState(0), [failed, setFailed] = useState(false);
   const drag = useRef<{ x: number; i: number } | null>(null), loaded = useRef<HTMLImageElement[]>([]);
   useEffect(() => {
     let live = true, n = 0;

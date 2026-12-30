@@ -57,7 +57,7 @@ export function ProductView({ id, slug, name, kind, solar, colors, scenes, lense
         <div className="pv-rail" ref={rail} onScroll={(e) => setSlide(Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth))} tabIndex={0} role="group" aria-label={`Fotos de ${name}`}>
           <div className="pv-main">
             {mode === "3d" && spin
-              ? <div className="pv-spin">{spin.spin ? <FrameSpin spin={spin.spin} name={name} className="pv-turn" /> : <Viewer3D url={spin.url} onError={() => setMode("foto")} />}<small>{spin.note}</small></div>
+              ? <div className="pv-spin">{spin.spin ? <FrameSpin spin={spin.spin} name={name} start={4} className="pv-turn" /> : <Viewer3D url={spin.url} onError={() => setMode("foto")} />}<small><strong>Arrastra para girarlo.</strong> {spin.note}</small></div>
               : <FramePhoto key={c.front.url} src={c.front.url} alt={c.front.alt} sizes="(max-width: 960px) 100vw, 64vw" priority zoom className="pv-in" />}
           </div>
           {c.back && <div className="pv-back"><FramePhoto key={c.back.url} src={c.back.url} alt={c.back.alt} sizes="(max-width: 960px) 100vw, 40vw" className="pv-in" /></div>}
