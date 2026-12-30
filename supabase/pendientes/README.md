@@ -7,6 +7,7 @@ depende de ellos. Al aplicarlos (por el conector de Codex), Supabase asigna la v
 | Archivo | Qué hace | Prueba con rollback |
 |---|---|---|
 | `02_endurecer_grants.sql` | Quita privilegios de tabla que RLS no necesita (TRUNCATE/TRIGGER/REFERENCES y escrituras sin policy) | `tests/grants-hardening.sql` |
+| `03_panel_administracion.sql` | Historial, despacho y costos de pedidos, stock por color y motor 3D. Se aplica junto con el panel nuevo | `tests/panel-administracion.sql` (Postgres local) |
 
 Ninguno toca `storage.objects` ni borra archivos.
 

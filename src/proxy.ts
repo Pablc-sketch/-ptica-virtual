@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { classifyAuthError, type AuthClass } from "@/lib/session";
+import { demoMode } from "@/lib/admin/demo-mode";
 
 // Refresca la sesión de Supabase y exige usuario para /admin (el rol admin se
 // verifica además en cada página con requireAdmin()).
@@ -33,7 +34,8 @@ export async function proxy(request: NextRequest) {
     if (kind === "unknown") console.error("proxy: error de sesión no clasificado", thrown);
   }
   const { pathname } = request.nextUrl;
-  if (!hasClaims && kind === "anonymous" && pathname.startsWith("/admin") && pathname !== "/admin/login") {
+  // En la versión de prueba /admin solo tiene datos inventados y no usa sesión.
+  if (!demoMode() && !hasClaims && kind === "anonymous" && pathname.startsWith("/admin") && pathname !== "/admin/login") {
     return NextResponse.redirect(new URL("/admin/login", request.url));
   }
   return response;

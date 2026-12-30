@@ -1,0 +1,9 @@
+{
+  "slug": "cat-eye-ambar", "nombre": "Riviera", "foto": "public/products/tryon-ambar.webp",
+  "medidas": { "calibre": 53, "puente": 16, "varilla": 144, "comprobadas": false },
+  "tope": { "x": 668, "y": 242, "esquina": [[674,166],[680,172],[684,181],[686,192],[686,205],[685.5,220],[684.5,236]] },
+  "frente": { "espesor": 4.9, "curva": 340, "cristal": true },
+  "color": { "tipo": "degradado", "desde": -12, "hasta": 3, "paradas": [[0,[0.004,0.066,0.46]],[0.3,[0.006,0.08,0.48]],[0.5,[0.016,0.115,0.5]],[0.68,[0.05,0.17,0.55]],[0.84,[0.2,0.33,0.7]],[1,[1,1,1]]] },
+  "varilla": { "altura": 16.8, "metal": [0,43], "laca": [0.6,30], "punta": 39.4 },
+  "supuesto": ["Ancho total (calculado de la foto frontal con el calibre 53 y el puente 16)", "Alto de la mica (calculado de la foto frontal)", "Espesor del frente: 4,9 mm", "Curva del frente", "Curva y bajada de las varillas hacia la oreja", "Cara interior de las varillas y plaquetas", "Vetas del ámbar"]
+}
