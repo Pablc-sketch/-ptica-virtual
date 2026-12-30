@@ -3,6 +3,7 @@ import { canMove, needsNote, type OrderStatus } from "./order-status";
 import { estimateCredits, type ModelOptions } from "./model-options";
 import type { Refund } from "./refunds";
 import * as seed from "./demo-seed";
+import type { OrderRx } from "./order-rx";
 import type { Generator, ModelJob, ModelLicense, Movement, Order, OrderCosts, OrderEvent, Product, Settings, StockItem } from "./types";
 
 // Lo que se toca en la versión de prueba se guarda como una lista corta de acciones en una cookie de quien la usa
@@ -16,6 +17,7 @@ export type DemoAction =
   | { a: "price"; p: string; price: number | null; cost: number | null }
   | { a: "job"; id: string; p: string; n: number; o: ModelOptions; l: ModelLicense; f?: 1; b?: 1; z?: number; t: number }
   | { a: "refund"; id: string; o: string; m: number; r: string; t: number }
+  | { a: "rx"; id: string; p?: number; m?: string; t: number }
   | { a: "send"; id: string; t: number }
   | { a: "review"; id: string; ok: boolean };
 
@@ -39,7 +41,7 @@ export function decodeActions(raw: string | undefined): DemoAction[] {
 }
 
 export type DemoState = {
-  orders: Order[]; events: Map<string, OrderEvent[]>; products: Product[]; stock: StockItem[]; movements: Movement[]; settings: Settings; jobs: ModelJob[]; refunds: (Refund & { orderId: string })[];
+  orders: Order[]; events: Map<string, OrderEvent[]>; products: Product[]; stock: StockItem[]; movements: Movement[]; settings: Settings; jobs: ModelJob[]; refunds: (Refund & { orderId: string })[]; rx: Map<string, OrderRx>;
 };
 const GENERATION_MS = 18_000;
 
@@ -47,7 +49,7 @@ export function buildState(actions: DemoAction[], now: Date): DemoState {
   // Los ejemplos se anclan a la hora en punto para que sus horas no se muevan entre una visita y la siguiente.
   const base = new Date(Math.floor(now.getTime() / 3_600_000) * 3_600_000);
   const orders = seed.orders(base);
-  const s: DemoState = { orders, events: new Map(), products: seed.products(), stock: seed.stock(), movements: seed.movements(base, orders), settings: { ...seed.SETTINGS }, jobs: seed.jobs(base), refunds: [] };
+  const s: DemoState = { orders, events: new Map(), products: seed.products(), stock: seed.stock(), movements: seed.movements(base, orders), settings: { ...seed.SETTINGS }, jobs: seed.jobs(base), refunds: [], rx: seed.recetas(orders) };
   for (const o of s.orders) s.events.set(o.id, seedEvents(o));
   for (const x of actions) {
     try { apply(s, x, now); } catch { /* una acción vieja que ya no calza se ignora */ }
@@ -73,6 +75,7 @@ export function apply(s: DemoState, x: DemoAction, now: Date): void {
     const o = s.orders.find((i) => i.id === x.id);
     if (!o) throw new Error("not_found");
     if (!canMove(o.status, x.to)) throw new Error("invalid_transition");
+    if (x.to === "paid" && !o.paidAt && (o.rxState === "por_revisar" || o.rxState === "otra")) throw new Error("rx_pending");
     if (needsNote(o.status, x.to) && !x.note) throw new Error("note_required");
     if (x.to === "shipped" && !(x.carrier ?? o.carrier)) throw new Error("carrier_required");
     const at = new Date(x.t).toISOString(), from = o.status;
@@ -106,6 +109,13 @@ export function apply(s: DemoState, x: DemoAction, now: Date): void {
     if (after < 0) throw new Error("not_enough_stock");
     if (!item) { item = { id: x.id, productId: x.p, variantId: x.v, onHand: 0, minStock: 1 }; s.stock.push(item); }
     move(s, item, x.kind, after - before, x.r ?? null, new Date(x.t).toISOString(), null);
+  } else if (x.a === "rx") {
+    const o = s.orders.find((i) => i.id === x.id), rx = s.rx.get(x.id), at = new Date(x.t).toISOString();
+    if (!o || !rx) throw new Error("not_found");
+    if (o.rxState !== "por_revisar" || o.status === "cancelled") throw new Error("status_conflict");
+    if (x.p) { rx.totalBeforeClp = o.totalClp; rx.items[0].unitClp = x.p; o.totalClp += (x.p - o.unitClp) * o.quantity; o.unitClp = x.p; }
+    else { rx.message = x.m ?? ""; rx.items = rx.items.map((i) => ({ ...i, source: null, reason: null })); }
+    o.rxState = rx.state = x.p ? "confirmada" : "otra"; rx.log.unshift({ action: x.p ? "confirmada" : "pedida_otra", at, who: "Administrador de ejemplo" });
   } else if (x.a === "refund") {
     const o = s.orders.find((i) => i.id === x.o);
     if (!o?.paymentId || !o.paidAt) throw new Error("not_found");

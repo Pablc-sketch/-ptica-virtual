@@ -7,6 +7,8 @@ import { clearCart, rememberOrder } from "@/lib/cart";
 import { ContactInput, PhoneInput } from "@/components/contact-input";
 import { REGIONES, type Address } from "@/lib/addresses";
 import type { CheckoutError, ShippingRate } from "@/lib/checkout/types";
+import { focusRx, RxFields, useRx, type RxProblem, type SavedRx } from "@/components/rx-fields";
+import { DEFAULT_RX_LIMITS } from "@/lib/checkout/rx";
 import { clp } from "@/lib/format";
 import { useQuote } from "../carrito/cart-lines";
 import { startCheckout, type FieldName } from "./actions";
@@ -26,17 +28,24 @@ export function errorText(e: CheckoutError): string {
     case "shipping": return "Esa forma de entrega no está disponible para tu región. Elige otra.";
     case "contact": return "Revisa tus datos y la dirección.";
     case "items": return "Algo de tu carrito cambió. Vuelve al carrito y revísalo.";
+    case "rx": return "Revisa tu receta: falta un dato o hay un número que no calza.";
+    case "rx_file": return "No pudimos leer el archivo de tu receta. Sube otra foto o escríbela.";
+    case "rx_storage": return "Ahora no podemos recibir fotos. Escribe tu graduación o mándanos la receta por WhatsApp.";
+    case "rx_pending": return "Tu receta todavía está por revisar, así que no abrimos el cobro.";
     default: return "No pudimos iniciar la compra. No se cobró nada. Inténtalo de nuevo.";
   }
 }
 
-export type Account = { email: string; addresses: Address[] };
+export type Account = { email: string; addresses: Address[]; prescriptions: SavedRx[] };
 
 export function CheckoutForm({ rates, account }: { rates: ShippingRate[]; account: Account | null }) {
   const router = useRouter(), { items, quote, fresh, retry } = useQuote(), [pending, start] = useTransition(), form = useRef<HTMLFormElement>(null);
   const [saved, setSaved] = useState<Address | null>(account?.addresses.find((a) => a.is_default) ?? account?.addresses[0] ?? null);
   const [region, setRegion] = useState(saved?.region ?? "Metropolitana"), [method, setMethod] = useState(rates[0]?.id ?? "");
   const [invalid, setInvalid] = useState<FieldName | null>(null), [error, setError] = useState<CheckoutError | null>(null), [opening, setOpening] = useState(false);
+  const [rxProblem, setRxProblem] = useState<RxProblem | null>(null);
+  const priced = quote && !("failed" in quote) ? quote : null;
+  const rx = useRx((priced?.cart.lines ?? []).flatMap((l) => (l.item.lens.kind === "receta" ? [{ key: l.key, title: l.name, detail: [l.color, l.lensLabel].filter(Boolean).join(". "), treatment: l.item.lens.treatment, use: l.item.lens.use }] : [])), priced?.rxLimits ?? DEFAULT_RX_LIMITS, account?.prescriptions ?? []);
   // Una llave por compra: el doble clic o reenviar el formulario devuelve el mismo pedido.
   const key = useRef<{ for: string; id: string } | null>(null);
 
@@ -52,16 +61,18 @@ export function CheckoutForm({ rates, account }: { rates: ShippingRate[]; accoun
   function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (pending || opening) return;
-    const data = new FormData(e.currentTarget), signature = JSON.stringify([items, total, [...data.entries()]]);
+    const data = new FormData(e.currentTarget), signature = JSON.stringify([items, total, [...data.entries()], rx.stamp()]);
+    rx.append(data);
     if (key.current?.for !== signature) key.current = { for: signature, id: crypto.randomUUID() };
     const id = key.current.id;
-    setInvalid(null); setError(null);
+    setInvalid(null); setError(null); setRxProblem(null);
     start(async () => {
       const r = await startCheckout(data, items, id, total).catch(() => ({ ok: false as const, error: { code: "unavailable" as const } }));
       if (r.ok) {
         rememberOrder({ id: r.orderId, token: r.token, at: new Date().toISOString() });
         setOpening(true); clearCart(); window.location.assign(r.payUrl); return;
       }
+      if ("rx" in r) { setRxProblem(r.rx); focusRx(rx, r.rx); return; }
       if ("field" in r) { setInvalid(r.field); (form.current?.elements.namedItem(r.field) as HTMLElement | null)?.focus?.(); return; }
       if (r.error.code === "payment" && "order" in r && r.order) {
         rememberOrder({ id: r.order.id, token: r.order.token, at: new Date().toISOString() });
@@ -78,6 +89,7 @@ export function CheckoutForm({ rates, account }: { rates: ShippingRate[]; accoun
   return (
     <form ref={form} onSubmit={submit} className="grid gap-10 pb-16 lg:grid-cols-[1.4fr_1fr]" aria-busy={pending || opening}>
       <div className="flex flex-col gap-9">
+        <RxFields rx={rx} problem={rxProblem} />
         <fieldset className="grid gap-3 sm:grid-cols-2">
           <legend className="mb-3 text-2xl">Tus datos</legend>
           {!account && <p className="text-sm text-muted sm:col-span-2">Compras sin crear cuenta. Si ya tienes una, <Link href="/mi-cuenta" className="underline">ingresa</Link> para usar tus direcciones.</p>}
@@ -119,11 +131,11 @@ export function CheckoutForm({ rates, account }: { rates: ShippingRate[]; accoun
         </dl>
         {/* La norma pide el aviso antes de pagar, destacado y no más chico que el precio. */}
         <p className="cf-law">{items.some((i) => i.lens.kind === "receta") ? <><strong>Los lentes con tu receta van sin derecho a retracto</strong>, porque se fabrican con tu graduación. La garantía legal de 6 meses corre igual.</> : <><strong>Con derecho a retracto:</strong> tienes 10 días desde que los recibes para arrepentirte, sin uso.</>}</p>
-        {items.some((i) => i.lens.kind === "receta") && <p className="mt-4 text-sm text-muted">Mandas tu receta después de pagar. La revisa un profesional y, si necesitas otro cristal, te avisamos antes de fabricar.</p>}
+        {rx.pairs.length > 0 && <p className="mt-4 text-sm text-muted" aria-live="polite">{rx.review ? "Primero revisamos tu receta. Ahora no se cobra nada: te damos el precio y decides si pagas." : "Un profesional revisa tu receta antes de fabricar. Si algo no calza, te escribimos."}</p>}
         <label className="mt-4 flex items-start gap-2 text-sm"><input type="checkbox" name="acepto" required className="mt-1 h-5 w-5" {...bad("acepto")} /><span>Acepto que usen mis datos para procesar y entregar esta compra. Leí el <Link href="/privacidad" className="underline">aviso de privacidad</Link> y las <Link href="/condiciones" className="underline">condiciones de venta</Link>.</span></label>{msg("acepto")}
         {error && <p role="alert" className="mt-4 border-l-2 border-olive pl-3 text-sm font-medium">{errorText(error)} {["out_of_stock", "items"].includes(error.code) && <Link href="/carrito" className="underline">Volver al carrito</Link>}</p>}
         {!cart.ready && !error && <p role="alert" className="mt-4 text-sm">Hay algo por corregir en tu carrito. <Link href="/carrito" className="underline">Revísalo</Link>.</p>}
-        <button className="btn mt-5 w-full" disabled={pending || opening || !rate || !cart.ready || !fresh}>{pending || opening ? "Abriendo el pago…" : `Pagar ${clp(total)}`}</button>
+        <button className="btn mt-5 w-full" disabled={pending || opening || !rate || !cart.ready || !fresh || rx.busy}>{pending || opening ? (rx.review ? "Enviando…" : "Abriendo el pago…") : rx.review ? "Enviar para revisar, sin pagar" : `Pagar ${clp(total)}`}</button>
         <p className="mt-3 text-xs text-muted">Pagas en Mercado Pago. Aquí no pedimos los datos de tu tarjeta.</p>
       </aside>
     </form>

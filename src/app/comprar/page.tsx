@@ -14,8 +14,9 @@ async function Checkout() {
   const [rates, session] = await Promise.all([getCheckout().rates(), getSession(supabase)]);
   let account: Account | null = null;
   if (session.status === "user") {
+    const { data: rx } = await supabase.from("prescriptions").select("id, created_at").eq("user_id", session.user.id).neq("status", "needs_new_file").order("created_at", { ascending: false }).limit(10);
     const { data } = await supabase.from("customer_addresses").select("id, recipient, phone, region, comuna, street, street_number, unit, notes, is_default").eq("user_id", session.user.id).order("created_at");
-    account = { email: session.user.email ?? "", addresses: (data ?? []) as Address[] };
+    account = { email: session.user.email ?? "", addresses: (data ?? []) as Address[], prescriptions: (rx ?? []).map((r) => ({ id: r.id, label: `Enviada el ${new Date(r.created_at).toLocaleDateString("es-CL", { timeZone: "America/Santiago", day: "numeric", month: "long" })}` })) };
   }
   return <CheckoutForm rates={rates} account={account} />;
 }

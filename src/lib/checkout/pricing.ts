@@ -51,7 +51,7 @@ function parseLens(v: unknown): LensChoice | null {
   if (l.kind === "sol") return { kind: "sol" };
   if (l.kind === "sin_aumento" && l.treatment === "filtro-azul") return { kind: "sin_aumento", treatment: "filtro-azul" };
   if (l.kind === "receta" && (l.use === "lejos" || l.use === "cerca") && (l.treatment === "basico" || l.treatment === "antirreflejo" || l.treatment === "filtro-azul"))
-    return { kind: "receta", use: l.use, treatment: l.treatment, prescription: l.prescription === "en_cuenta" ? "en_cuenta" : "subir_despues" };
+    return { kind: "receta", use: l.use, treatment: l.treatment };
   return null;
 }
 /** Lee lo guardado en el navegador o lo que llega al servidor. Lo que no calza se descarta; nunca se leen precios. */

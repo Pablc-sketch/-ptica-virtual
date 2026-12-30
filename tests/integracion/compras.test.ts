@@ -13,7 +13,8 @@ import { refundOrder } from "../../src/lib/checkout/refunds";
 import { getAvailability } from "../../src/lib/checkout/availability";
 import { stockKey } from "../../src/lib/checkout/pricing";
 import { storeBackend } from "../../src/lib/checkout/store";
-import type { CartItem, CheckoutResult } from "../../src/lib/checkout/types";
+import { DEFAULT_RX_LIMITS, rxReason } from "../../src/lib/checkout/rx";
+import type { CartItem, CheckoutResult, RxInput, RxValue } from "../../src/lib/checkout/types";
 import { flushLentia } from "../../src/lib/lentia-store";
 import { syncPayment } from "../../src/lib/store-orders";
 
@@ -21,11 +22,12 @@ const LAST = "10000000-0000-4000-8000-000000000001", SHOP = "10000000-0000-4000-
 const ADMIN = "00000000-0000-4000-8000-00000000000a", TENANT = "0a000000-0000-4000-8000-000000000001", SECRET = "firma-it";
 const mp = new FakeMercadoPago();
 let mail = 0;
-const line = (productId: string, quantity = 1): CartItem => ({ productId, variantId: null, quantity, lens: productId === SHOP || productId === FREE ? { kind: "sol" } : { kind: "receta", use: "lejos", treatment: "antirreflejo", prescription: "subir_despues" } });
+const line = (productId: string, quantity = 1): CartItem => ({ productId, variantId: null, quantity, lens: productId === SHOP || productId === FREE ? { kind: "sol" } : { kind: "receta", use: "lejos", treatment: "antirreflejo" } });
 const unit = (i: CartItem) => (i.lens.kind === "sol" ? 28000 : 38000);
 const total = (items: CartItem[]) => items.reduce((n, i) => n + unit(i) * i.quantity, 4000);
-const buy = (items: CartItem[], over: { key?: string; expected?: number } = {}): Promise<CheckoutResult> => storeBackend.create({
-  key: over.key ?? crypto.randomUUID(), items, shippingId: "40000000-0000-4000-8000-000000000001", expectedTotalClp: over.expected ?? total(items),
+const low = (position: number): RxInput => ({ position, consent_version: "it", source: "escrita", od_sph: -1.25, od_cyl: -0.5, od_axis: 90, od_add: null, oi_sph: -1, oi_cyl: null, oi_axis: null, oi_add: null, pd: null, prism: false });
+const buy = (items: CartItem[], over: { key?: string; expected?: number; rx?: RxInput[] } = {}): Promise<CheckoutResult> => storeBackend.create({
+  key: over.key ?? crypto.randomUUID(), items, shippingId: "40000000-0000-4000-8000-000000000001", expectedTotalClp: over.expected ?? total(items), rx: over.rx ?? items.flatMap((i, n) => (i.lens.kind === "receta" ? [low(n + 1)] : [])),
   contact: { name: "Persona Ficticia", email: `p${mail++}@example.invalid`, phone: "+56911111111", region: "Metropolitana", comuna: "Quilicura", street: "Calle", street_number: "1", unit: null, notes: null } });
 const opened = (r: CheckoutResult) => { if (!r.ok) throw new Error(JSON.stringify(r)); return r; };
 const order = async (id: string) => (await sql<Record<string, unknown>[]>(STORE_DB, `select * from public.store_orders where id = '${id}'`))[0];
@@ -198,8 +200,34 @@ describe.skipIf(!process.env.COMPRAS_IT)("compra completa: tienda, Mercado Pago 
     expect(await sql(STORE_DB, `select balanced from public.store_reconciliation where order_id = '${o.orderId}'`, ADMIN)).toEqual([{ balanced: true }]);
   });
 
+  it("receta que no cabe: no abre cobro ni aparta en Lentia hasta confirmar el precio, y Lentia recibe el confirmado", async () => {
+    const items = [line(LENTIA)], before = mp.preferences.size, held = () => one(LENTIA_DB, "select count(*) from tienda_interna.reservas"), was = await held();
+    const o = opened(await buy(items, { rx: [{ ...low(1), od_sph: -6 } as RxInput] }));
+    expect(o.payUrl).toBe(`/pedido/${o.orderId}?t=${o.token}`); expect(mp.preferences.size).toBe(before); expect(await held()).toBe(was);
+    expect(await storeBackend.retry(o.orderId, o.token)).toEqual({ ok: false, error: { code: "rx_pending" } });
+    const view = (await storeBackend.order(o.orderId, o.token))!; expect(view).toMatchObject({ rx_state: "por_revisar", has_prescription: true, total: 42000 }); expect(JSON.stringify(view)).not.toMatch(/sph|-6/);
+    const again = opened(await buy(items, { rx: [low(1)] })); expect(again.payUrl).not.toContain("/pedido/"); // otra compra, con otra receta, sigue normal
+    const admin = client(STORE_DB, { user: ADMIN, down: false }), item = String(await one(STORE_DB, `select id from public.store_order_items where order_id = '${o.orderId}'`));
+    expect((await client(STORE_DB, { user: "00000000-0000-4000-8000-00000000000d", down: false }).rpc("admin_order_rx", { p_order: o.orderId })).error?.code).toBe("42501");
+    expect((await admin.rpc("admin_confirm_order_rx", { p_order: o.orderId, p_expected_total: 42000, p_prices: { [item]: 45000 } })).data).toBe(49000);
+    const paid = opened(await storeBackend.retry(o.orderId, o.token)); expect(paid.payUrl).not.toContain("/pedido/");
+    expect([...mp.preferences.values()].at(-1)!.body).toMatchObject({ items: [{ unit_price: 49000 }], external_reference: o.orderId });
+    expect(JSON.stringify([...mp.preferences.values()].at(-1)!.body)).not.toMatch(/sph|receta/i);
+    await notify(mp.pay(o.orderId, 49000)); await lentiaSync(); await due(); await flushLentia();
+    expect(await order(o.orderId)).toMatchObject({ status: "paid", total_clp: 49000 }); expect(await one(LENTIA_DB, `select total from public.ventas where id = '${o.orderId}'`)).toBe(49000);
+  });
+
+  it("la pantalla y la base deciden lo mismo sobre 600 recetas al azar", async () => {
+    let s = 7; const r = (n: number) => { s = (s * 1103515245 + 12345) % 2147483648; return s % n; }, q = (max: number) => (r(max * 8 + 1) - max * 4) / 4;
+    const cases = Array.from({ length: 600 }, () => { const cyl = () => (r(3) ? q(3) : null), add = r(4) ? (r(16) + 1) / 4 : null, a = cyl(), b = cyl();
+      return { lens: (["basico", "antirreflejo", "filtro-azul"] as const)[r(3)], use: (["lejos", "cerca"] as const)[r(2)], v: { source: "escrita", od_sph: q(6), od_cyl: a, od_axis: a ? r(181) : null, od_add: add, oi_sph: q(6), oi_cyl: b, oi_axis: b ? r(181) : null, oi_add: add, pd: null, prism: r(10) === 0 } as RxValue }; });
+    const got = await sql<{ n: number; r: string | null }[]>(STORE_DB, `select e.n::integer n, private.rx_reason(e.c ->> 'lens', e.c ->> 'use', jsonb_populate_record(null::private.order_rx, e.c -> 'v')) r from jsonb_array_elements('${JSON.stringify(cases)}'::jsonb) with ordinality e(c, n) order by e.n`);
+    expect(got.map((x) => x.r)).toEqual(cases.map((c) => rxReason(c.lens, c.use, c.v, DEFAULT_RX_LIMITS)));
+    expect(new Set(got.map((x) => x.r))).toEqual(new Set([null, "fuera", "prisma", "sin_adicion", "sin_limite"]));
+  });
+
   it("sin la clave del servidor, el rol público no crea, paga ni lee la cola", async () => {
     const anon = client(STORE_DB, { user: null, down: false }), id = crypto.randomUUID();
-    for (const [f, a] of [["record_store_payment", { p_secret: "x", p_order: id, p: {} }], ["claim_lentia_jobs", { p_secret: "x" }], ["expire_checkouts", { p_secret: "x" }], ["store_lentia_ids", { p_secret: "x", p_products: [id] }]] as const) expect((await anon.rpc(f, a)).error?.code).toBe("42501");
+    for (const [f, a] of [["record_store_payment", { p_secret: "x", p_order: id, p: {} }], ["claim_lentia_jobs", { p_secret: "x" }], ["expire_checkouts", { p_secret: "x" }], ["submit_order_rx", { p_secret: "x", p_order: id, p_token: "x", p_rx: [] }], ["create_checkout_order", { p_secret: "x", p_key: id, p_items: [], p_contact: {}, p_shipping: id, p_expected_total: 1, p_rx: [] }], ["store_lentia_ids", { p_secret: "x", p_products: [id] }]] as const) expect((await anon.rpc(f, a)).error?.code).toBe("42501");
   });
 });

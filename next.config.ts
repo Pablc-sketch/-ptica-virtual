@@ -6,6 +6,8 @@ const nextConfig: NextConfig = {
   distDir: process.env.NEXT_DIST_DIR || ".next",
   cacheComponents: true,
   partialPrefetching: true,
+  // La foto de la receta va en el formulario de compra. Vercel corta en 4,5 MB; el formulario limita a 4.
+  experimental: { serverActions: { bodySizeLimit: "4.4mb" } },
   images: {
     // E2E_UNOPTIMIZED_IMAGES=1 solo se usa en pruebas con un Supabase simulado local.
     unoptimized: process.env.E2E_UNOPTIMIZED_IMAGES === "1",

@@ -23,5 +23,7 @@ En una ventana de incógnito, con la sesión del Comprador de prueba y las [tarj
 
 Repetir el 1 desde un celular.
 
+Los de sol no piden receta. Con receta, escribe una inventada: esfera −1,00 en los dos ojos entra en el precio y deja pagar; −6,00 queda por revisar, y la misma página trae los botones para confirmar el precio o pedir otra.
+
 ## Qué no se puede probar así
 La vista previa está protegida, por lo que Mercado Pago no puede enviarle avisos: el pedido se actualiza al volver. El aviso firmado, la reserva de stock y la venta en Lentia están probados en local (`scripts/probar-compras.sh`) y se confirman con la primera compra real.
