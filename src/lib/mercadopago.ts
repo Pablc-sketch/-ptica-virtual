@@ -4,17 +4,21 @@ const API = "https://api.mercadopago.com";
 
 export const paymentsEnabled = () => Boolean(process.env.MP_ACCESS_TOKEN && process.env.PAYMENTS_SECRET && process.env.MP_WEBHOOK_SECRET);
 
-/** true solo si la credencial es de una cuenta de prueba de Mercado Pago. Con cualquier duda, false. */
-export async function isTestAccount(): Promise<boolean> {
+export type CredentialKind = "falta" | "prueba" | "no_es_de_prueba" | "rechazada" | "sin_respuesta";
+/** De quién es la credencial cargada, según Mercado Pago. Las de prueba y las reales empiezan igual: solo la cuenta las distingue. */
+export async function credentialKind(): Promise<CredentialKind> {
   const token = process.env.MP_ACCESS_TOKEN;
-  if (!token) return false;
+  if (!token) return "falta";
   try {
     const res = await fetch(`${API}/users/me`, { headers: { Authorization: `Bearer ${token}` }, cache: "no-store", redirect: "error", signal: AbortSignal.timeout(8000) });
-    if (!res.ok) return false;
+    if (res.status === 401 || res.status === 403) return "rechazada";
+    if (!res.ok) return "sin_respuesta";
     const me = (await res.json()) as { tags?: unknown };
-    return Array.isArray(me.tags) && me.tags.includes("test_user");
-  } catch { return false; }
+    return Array.isArray(me.tags) && me.tags.includes("test_user") ? "prueba" : "no_es_de_prueba";
+  } catch { return "sin_respuesta"; }
 }
+/** true solo si la credencial es de una cuenta de prueba de Mercado Pago. Con cualquier duda, false. */
+export const isTestAccount = async () => (await credentialKind()) === "prueba";
 
 export type PreferenceInput = { orderId: string; token: string; title: string; totalClp: number; email: string; siteUrl: string; expiresAt?: string };
 

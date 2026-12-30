@@ -24,7 +24,7 @@ La tienda y Lentia son dos bases separadas. Lentia manda en inventario, órdenes
 `store_reconciliation` (solo administración) muestra por pedido lo cobrado, IVA incluido, comisión, neto, devuelto y si cuadra con Lentia.
 
 ## Límites conocidos
-- El punto de venta de Lentia no mira lo apartado por la tienda. Si se vende en el local durante el pago, la venta en línea se registra igual y queda un aviso `sin_stock`.
+- El punto de venta de Lentia no mira lo apartado por la tienda. Si se vende en el local durante el pago, la venta en línea se registra igual, el saldo de Lentia queda en -1 hasta reponer o devolver, y se crea un aviso `sin_stock`.
 - Una devolución parcial deja la caja al día, pero el detalle de la venta se ajusta a mano (aviso `ajustar_en_lentia`).
 - El costo de laboratorio de la orden parte en cero hasta que se anote en Lentia.
 - Sin cuenta, la receta llega por WhatsApp o creando una cuenta; no hay subida anónima.
@@ -44,17 +44,10 @@ Se cargan en Vercel, nunca en el repositorio ni por chat. Ninguna empieza con `N
 | `CHECKOUT_DEMO` | `1` activa la compra simulada en local y `0` la apaga en Preview. En producción no tiene efecto |
 
 ## Vistas previas
-Usan la compra simulada: no escriben en la base, no apartan stock y no llaman a Lentia. Si `MP_ACCESS_TOKEN` es de una cuenta de prueba, el pago pasa por el ambiente de prueba de Mercado Pago; con cualquier duda usan el simulador propio.
+Usan la compra simulada: no escriben en la base, no apartan stock y no llaman a Lentia. Si `MP_ACCESS_TOKEN` es de una cuenta de prueba, el pago pasa por el ambiente de prueba de Mercado Pago; con cualquier duda usan el simulador propio, que dice el motivo. Guía: [probar-mercado-pago.md](probar-mercado-pago.md).
 
 ## Activación
-Cada paso necesita aprobación. Hacer un respaldo de ambas bases antes de empezar.
-1. Unir la 03 del panel y publicar el código. Todo sigue cerrado.
-2. Aplicar la 03 y la 04 en la base de la tienda, una tras otra. La 04 elimina `place_store_order()`; publicar el código nuevo antes de aplicarla.
-3. Aplicar la migración de Lentia y llenar `tienda_interna.config`, con `activo = false`.
-4. Cargar las variables y probar `/api/tareas/tienda`.
-5. Vincular marcos y cargar precios de cristales y tarifas de entrega.
-6. Poner `activo = true` en Lentia y, al final, `prices_confirmed` y `checkout_open`.
-7. Registrar en Mercado Pago el aviso de pagos a `/api/pagos/mercadopago`.
+La lista paso a paso, con qué revisar y cómo volver atrás, está en [puesta-en-marcha.md](puesta-en-marcha.md).
 
 La tarea se programa cada 5 minutos desde la base (`pg_cron` y `pg_net`), porque el plan de Vercel solo permite una al día:
 
@@ -65,10 +58,8 @@ select cron.schedule('tienda-pedidos', '*/5 * * * *', $$
 $$);
 ```
 
-## Volver atrás
-`update store_settings set checkout_open = false` detiene las compras nuevas al instante; los pagos en curso se siguen registrando. `activo = false` en Lentia detiene el puente y la cola guarda lo pendiente. No hace falta borrar tablas ni pedidos.
-
 ## Pruebas
 - `bash scripts/probar-compras.sh`: migraciones, permisos, concurrencia y recorrido completo con dos bases locales y Mercado Pago imitado. Usa `LENTIA_REPO` para ubicar el repositorio de Lentia.
+- `bash scripts/ensayar-puesta-en-marcha.sh`: aplica las migraciones paso a paso sobre bases con datos anteriores, abre, vende, cierra y vuelve atrás.
 - `node scripts/probar-paginas.mjs`: carrito, formulario, simulador y pedido por HTTP.
 - `npm test`, `npm run lint`, `npx next typegen && npx tsc --noEmit`, `npx next build`.

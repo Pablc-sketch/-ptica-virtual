@@ -158,6 +158,46 @@ describe.skipIf(!process.env.COMPRAS_IT)("compra completa: tienda, Mercado Pago 
     await notify(mp.pay(o.orderId, 42000)); expect((await order(o.orderId)).status).toBe("paid");
   });
 
+  const lapse = async (id: string) => { await run(STORE_DB, `update public.store_orders set reserved_until = now() - interval '1 hour' where id = '${id}'; update public.stock_reservations set expires_at = now() - interval '1 hour' where order_id = '${id}';`);
+    await cron(new Request("https://tienda.invalid/api/tareas/tienda", { headers: { authorization: "Bearer tarea-it" } })); };
+  const waiting = (product: string) => one(STORE_DB, `select o.id from public.store_orders o join public.store_order_items i on i.order_id = o.id where i.product_id = '${product}' and o.status = 'pending_payment'`) as Promise<string>;
+
+  it("pago tardío cuando otra persona ya compró el último marco de la tienda: se guarda, avisa y el stock no queda negativo", async () => {
+    const late = await waiting(SHOP); await lapse(late); expect((await order(late)).status).toBe("cancelled");
+    const o = opened(await buy([line(SHOP)])); await notify(mp.pay(o.orderId, 32000)); expect((await order(o.orderId)).status).toBe("paid");
+    expect(await notify(mp.pay(late, 32000))).toBe(200);
+    expect(await order(late)).toMatchObject({ status: "paid", payment_state: "aprobado" });
+    expect(await sql(STORE_DB, `select kind from public.store_alerts where order_id = '${late}'`)).toEqual([{ kind: "sin_stock" }]);
+    expect(await one(STORE_DB, `select on_hand from public.stock_items where product_id = '${SHOP}'`)).toBe(0);
+    expect((await buy([line(SHOP)])).ok).toBe(false);
+  });
+
+  it("pago tardío cuando ya no queda el marco en Lentia: queda anotado, avisa y se puede devolver", async () => {
+    const late = await waiting(LAST); await lapse(late);
+    const o = opened(await buy([line(LAST)])); await notify(mp.pay(o.orderId, 42000)); const id = mp.pay(late, 42000); await notify(id);
+    await lentiaSync(); await due(); await flushLentia(); await due(); await flushLentia();
+    expect(await one(LENTIA_DB, `select count(*) from public.ventas where id in ('${o.orderId}', '${late}')`)).toBe(2);
+    expect(await lentiaStockOf(1)).toBe(-1); // así anota Lentia una venta sin marco: falta uno por reponer
+    expect(await sql(STORE_DB, `select order_id, kind from public.store_alerts where order_id in ('${o.orderId}', '${late}')`)).toHaveLength(1);
+    state.store.user = ADMIN; const before = await cash();
+    expect(await refundOrder({ id: crypto.randomUUID(), orderId: late, paymentId: id, amountClp: 42000, reason: "No quedaba el marco" })).toEqual({ ok: true, status: "aprobada" });
+    state.store.user = null; await lentiaSync(); await due(); await flushLentia(); await due(); await flushLentia();
+    expect(await order(late)).toMatchObject({ status: "cancelled", payment_state: "devuelto" }); expect((await cash()).digital).toBe(before.digital - 42000);
+    expect(await lentiaStockOf(1)).toBe(0); // devolver no inventa un marco
+  });
+
+  it("devolución parcial con Lentia caída: el dinero se devuelve una vez y Lentia se pone al día después", async () => {
+    const o = opened(await buy([line(LENTIA)])), id = mp.pay(o.orderId, 42000); await lentiaSync(); await notify(id); await due(); await flushLentia();
+    const before = await cash(), key = crypto.randomUUID(), ask = () => refundOrder({ id: key, orderId: o.orderId, paymentId: id, amountClp: 12000, reason: "Descuento por demora" });
+    state.store.user = ADMIN; state.lentia.down = true;
+    expect(await ask()).toEqual({ ok: true, status: "aprobada" }); await flushLentia(); expect((await ask()).ok).toBe(true);
+    expect(mp.payments.get(id)!.transaction_amount_refunded).toBe(12000); expect(await order(o.orderId)).toMatchObject({ status: "paid", payment_state: "devuelto_parcial", refunded_clp: 12000 });
+    state.store.user = null; state.lentia.down = false; await lentiaSync(); await due(); await flushLentia(); await due(); await flushLentia();
+    expect((await cash()).digital).toBe(before.digital - 12000);
+    expect(await one(STORE_DB, `select count(*) from public.lentia_outbox where order_id = '${o.orderId}' and kind = 'devolucion' and status = 'hecho'`)).toBe(1);
+    expect(await sql(STORE_DB, `select balanced from public.store_reconciliation where order_id = '${o.orderId}'`, ADMIN)).toEqual([{ balanced: true }]);
+  });
+
   it("sin la clave del servidor, el rol público no crea, paga ni lee la cola", async () => {
     const anon = client(STORE_DB, { user: null, down: false }), id = crypto.randomUUID();
     for (const [f, a] of [["record_store_payment", { p_secret: "x", p_order: id, p: {} }], ["claim_lentia_jobs", { p_secret: "x" }], ["expire_checkouts", { p_secret: "x" }], ["store_lentia_ids", { p_secret: "x", p_products: [id] }]] as const) expect((await anon.rpc(f, a)).error?.code).toBe("42501");
