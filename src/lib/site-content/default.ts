@@ -35,4 +35,6 @@ export const DEFAULT_CONTENT: SiteContent = {
     { slug: "de-sol", title: "De sol", text: "Dorado, verde, celeste. El verano ya llegó.", href: "/colecciones/de-sol", cover: scene("ctx-sol-sicilia-1", "Lentes de sol Sicilia sobre madera, junto a limones", [48, 58]), productSlugs: ["sol-sicilia", "sol-riva", "ovalo-negro"], visible: true },
     { slug: "pantalla", title: "Para la pantalla", text: "Filtro azul y sin aumento. No necesitas receta.", href: "/sin-aumento", cover: scene("ctx-optico-oslo-1", "Marco Oslo negro sobre un escritorio", [50, 55]), productSlugs: ["optico-oslo"], visible: true },
   ],
+  catalogBreak: { title: "¿Dudas entre dos?", text: "Pruébatelos con tu cámara y decide al tiro.", href: "/probador", label: "Abrir el probador", media: scene("ctx-optico-oslo-2", "Mujer con el marco Oslo negro, frente a su computador", [55, 28]) },
+  portrait: scene("ctx-optico-manhattan-2", "Hombre con el marco Manhattan", [50, 30]),
 };

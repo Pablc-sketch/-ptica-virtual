@@ -29,7 +29,7 @@ async function Hero({ c }: { c: SiteContent }) {
     const p = products.find((x) => x.slug === s.productSlug);
     if (!p) return [];
     const l = look(p, s.color);
-    return [{ id: s.id, word: s.word, tone: TONES[s.tone], src: l.front.url, alt: `Marco ${shortName(p.name)}${l.color ? `, ${l.color.toLowerCase()}` : ""}`, href: l.href, name: shortName(p.name), price: productPrice(p).text }];
+    return [{ id: s.id, word: s.word, tone: TONES[s.tone], src: l.front.url, alt: `Marco ${shortName(p.name)}${l.color ? `, ${l.color.toLowerCase()}` : ""}`, href: l.href, name: shortName(p.name), price: productPrice(p).text, scene: s.scene ?? null }];
   });
   const from = clp(pricing.pairBaseClp + pricing.extras[pricing.startingTreatment]);
   const copy = (
@@ -89,15 +89,15 @@ async function Prices() {
 
 const STEPS = [
   ["Elige tu marco", "Si dudas, míratelo puesto en una foto."],
+  ["Paga con el total a la vista", "Marco, cristales y envío, sin sorpresas al final."],
   ["Manda tu receta", "Una foto basta. Solo la ves tú y quien la revisa."],
-  ["Aprueba el total", "Precio final, envío y plazo, antes de pagar."],
   ["Recíbelos en tu casa", "Montamos los cristales y te los despachamos."],
 ];
 const FAQ = [
   ["Mi receta no trae la distancia pupilar", <>Parte igual. Es la distancia entre tus pupilas y te ayudamos a medirla. <Link href="/guia#dp" className="lnk">Cómo se mide</Link></>],
   ["¿El precio puede subir?", "Solo si tu graduación necesita un cristal especial. Te avisamos antes de fabricar y tú decides."],
   ["¿Hacen multifocales?", <>Sí, pero hay que medirte con el marco puesto, así que se cotizan aparte. <a href={WHATSAPP} className="lnk">Pregunta por WhatsApp</a></>],
-  ["¿Cómo pago?", <>Por ahora cerramos el pedido por WhatsApp. <a href={WHATSAPP} className="lnk">Escríbenos</a></>],
+  ["¿Puedo cambiarlos?", <>Los de sol y los sin aumento, dentro de 10 días. Los hechos con tu receta no se devuelven porque te gustó otro, pero sí si salieron mal. <Link href="/cambios-y-garantia" className="lnk">Cambios y garantía</Link></>],
 ] as const;
 
 export default async function Home() {
@@ -111,7 +111,7 @@ export default async function Home() {
       {on("colecciones") && <section className="wrap cs" aria-labelledby="cs-title"><h2 id="cs-title">¿Qué andas buscando?</h2><Collections items={c.collections.filter((x) => x.visible)} /></section>}
       {on("probador") && (
         <section className="tr" aria-labelledby="tr-title">
-          <div className="tr-photo"><Image src="/products/ctx-optico-manhattan-2.webp" alt="Hombre con el marco Manhattan" fill sizes="(max-width: 860px) 100vw, 60vw" /><small>Imagen ambientada</small></div>
+          <div className="tr-photo"><Image src={c.portrait.src} alt={c.portrait.alt} fill sizes="(max-width: 860px) 100vw, 60vw" style={{ objectPosition: `${c.portrait.focal[0]}% ${c.portrait.focal[1]}%` }} />{c.portrait.staged && <small>Imagen ambientada</small>}</div>
           <div className="tr-copy"><h2 id="tr-title">Míratelos puestos</h2><p>Con la cámara o con una foto tuya. Todo pasa en tu equipo: no guardamos tu cara ni la mandamos a ninguna parte.</p><Link href="/probador" className="btn-solid is-light">Abrir el probador</Link></div>
         </section>
       )}

@@ -2,12 +2,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
+import { ComparisonBar } from "@/components/comparison-bar";
 import { Measures } from "@/components/estudio/measures";
 import { ProductView, type ViewColor, type ViewLens } from "@/components/estudio/product-view";
 import { Tile } from "@/components/estudio/tile";
 import { getPublishedProduct, getPublishedProducts, getPublishedVariantProductSlug } from "@/lib/catalog";
 import type { CatalogProduct } from "@/lib/catalog-types";
 import { frameCopy } from "@/lib/frame-copy";
+import { frameModel } from "@/lib/frame-models";
 import { productPrice } from "@/lib/product-price";
 import { getStorePricing, type Treatment } from "@/lib/store-price";
 import { TONES, toneFor } from "@/lib/studio";
@@ -64,7 +66,7 @@ async function Detail({ params, searchParams }: Pick<Props, "params" | "searchPa
     const target = await getPublishedVariantProductSlug(color);
     if (target && target !== slug) redirect(`/marcos/${encodeURIComponent(target)}?color=${encodeURIComponent(color)}`);
   }
-  const pricing = await getStorePricing();
+  const [pricing, m] = await Promise.all([getStorePricing(), frameModel(slug)]);
   const solar = p.use === "solar", name = shortName(p.name), colors = colorsOf(p), base = p.pairBasePriceClp ?? null;
   const shown = new Set(colors.flatMap((c) => [c.front.url, c.back?.url]));
   const scenes = p.images.filter((m) => !shown.has(m.url));
@@ -75,7 +77,8 @@ async function Detail({ params, searchParams }: Pick<Props, "params" | "searchPa
   const specs = ([["Forma", p.frameShape], ["Material", p.material], ["Colores", colors.length > 1 ? colors.map((c) => c.name).join(", ") : p.color]] as const).filter(([, v]) => v);
   return (
     <>
-      <ProductView id={p.id} slug={p.slug} name={name} solar={solar} colors={colors} scenes={scenes} lenses={lenses} priceClp={productPrice(p).amount} modelUrl={p.modelUrl}
+      <ProductView id={p.id} slug={p.slug} name={name} solar={solar} colors={colors} scenes={scenes} lenses={lenses} priceClp={productPrice(p).amount} 
+        model={m ? { url: m.model.glbUrl, variantId: m.model.variantId, note: m.review ? "Modelo 3D en revisión, hecho a partir de las fotos" : "Modelo 3D referencial" } : p.modelUrl ? { url: p.modelUrl, variantId: null, note: "Modelo 3D referencial" } : null}
         initial={Math.max(0, colors.findIndex((c) => c.id === color))} kind={solar ? { label: "De sol", href: "/marcos?categoria=sol" } : { label: "Ópticos", href: "/marcos" }}>
         <div className="pv-more">
           <details open><summary>El marco</summary>
@@ -84,7 +87,7 @@ async function Detail({ params, searchParams }: Pick<Props, "params" | "searchPa
             {p.isSample && <p className="fine">Fotos retocadas a partir del marco real.</p>}
           </details>
           {!solar && <details><summary>Tu receta</summary><p>Puedes comprar y subirla después. Si le falta la distancia pupilar, te ayudamos a medirla. Si tu graduación necesita un cristal especial, te avisamos el precio antes de fabricar.</p><p><Link href="/guia" className="lnk">Cómo leer tu receta</Link></p></details>}
-          <details><summary>Envío y pago</summary><p>Te confirmamos el costo de envío y el plazo antes de que pagues. Por ahora el pedido se cierra por WhatsApp.</p></details>
+          <details><summary>Envío y pago</summary><p>Pagas con Mercado Pago, sin crear cuenta. Antes de pagar ves el total completo, con el envío sumado.</p><p><Link href="/cambios-y-garantia" className="lnk">Cambios, retracto y garantía</Link></p></details>
         </div>
       </ProductView>
       <section className="wrap mz" aria-labelledby="mz-title">
@@ -94,6 +97,7 @@ async function Detail({ params, searchParams }: Pick<Props, "params" | "searchPa
           : <p>Todavía no tenemos medido este marco y no te vamos a dar un número al ojo. <a className="lnk" href={`https://wa.me/56975512281?text=${encodeURIComponent(`Hola, ¿me pasan las medidas del marco ${name}?`)}`}>Pídenos las medidas</a></p>}
       </section>
       <Suspense fallback={null}><Related p={p} /></Suspense>
+      <ComparisonBar />
     </>
   );
 }

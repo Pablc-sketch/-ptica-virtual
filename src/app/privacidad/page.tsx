@@ -1,71 +1,25 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Info, Seller, wa } from "@/components/estudio/info";
 
-export const metadata: Metadata = { title: "Privacidad (borrador)", description: "Cómo se tratan hoy los datos en este sitio. Texto en revisión." };
-
+export const metadata: Metadata = { title: "Privacidad", description: "Qué datos guardamos, para qué, dónde y cómo pedir que los borremos." };
 export default function PrivacidadPage() {
   return (
-    <main className="container-page max-w-3xl py-10 md:py-14">
-      <p className="eyebrow">Privacidad · borrador de revisión</p>
-      <h1 className="mb-6 text-[clamp(36px,5vw,64px)]">Cómo tratamos tus datos</h1>
-      <div role="note" className="mb-8 border border-line bg-sage/50 p-4 text-sm">
-        Este texto describe lo que el sitio hace hoy. <strong>Es un borrador pendiente de revisión</strong> por la óptica: aún no
-        incluye responsable legal, canal de contacto, plazos de conservación ni procedimiento para ejercer derechos.
-      </div>
-      <div className="space-y-6">
-        <section>
-          <h2 className="mb-2 text-2xl">Navegar sin cuenta</h2>
-          <p className="text-muted">
-            Puedes ver el catálogo sin registrarte. Tus <strong>favoritos, tu selección y la lista del comparador</strong> se guardan en tu navegador
-            (almacenamiento local) y no se asocian a ti ni se guardan en nuestro servidor. Al abrir “Tu selección”, tu navegador
-            consulta al servidor los datos y precios vigentes de los marcos elegidos (envía solo sus identificadores, sin tus datos
-            personales). La comparación usa datos del catálogo público y guarda solo identificadores de marcos en este dispositivo. Puedes vaciarla desde el comparador. Tu selección solo se guarda en el servidor cuando envías una cotización.
-          </p>
-        </section>
-        <section>
-          <h2 className="mb-2 text-2xl">Probador y guía de cristales</h2>
-          <p className="text-muted">Las fotos que eliges en el probador se abren en la memoria de este navegador mediante direcciones temporales locales. No se suben a la tienda, no se guardan en tu cuenta y no se envían a un servicio de reconocimiento o generación de imágenes. Puedes quitarlas con “Quitar mis imágenes”; también se liberan al cerrar o salir de la página. La guía de cristales no guarda ni envía tus elecciones de uso o tratamiento.</p>
-        </section>
-        <section>
-          <h2 className="mb-2 text-2xl">Cuenta</h2>
-          <p className="text-muted">
-            Si creas una cuenta guardamos tu correo en el servicio de acceso; tu contraseña queda protegida por ese servicio (no la vemos ni la guardamos en texto legible). Usamos cookies de sesión
-            necesarias para mantenerte conectado. Registrarte no otorga permisos de administración.
-          </p>
-        </section>
-        <section>
-          <h2 className="mb-2 text-2xl">Cotizaciones</h2>
-          <p className="text-muted">
-            Cuando se habiliten, una cotización guarda tu nombre, tu correo o teléfono, tus comentarios y los marcos elegidos. El
-            precio lo calcula el servidor; no se acepta ningún monto desde tu navegador. Las cotizaciones aún no están abiertas.
-          </p>
-        </section>
-        <section>
-          <h2 className="mb-2 text-2xl">Receta</h2>
-          <p className="text-muted">
-            Tu receta es un dato sensible. Solo la pedimos si has iniciado sesión y aceptas expresamente su revisión. Se guarda en
-            un almacenamiento <strong>privado</strong>: solo tú y el equipo autorizado pueden abrirla, mediante un enlace temporal de
-            60 segundos. Aceptamos JPG, PNG, WebP o PDF de hasta 4 MB, y verificamos el contenido del archivo. Cada envío registra la
-            fecha y la versión del aviso que aceptaste. Puedes eliminar una receta desde “Mi cuenta”: se borra el archivo y su registro.
-          </p>
-        </section>
-        <section>
-          <h2 className="mb-2 text-2xl">Dónde se almacenan los datos</h2>
-          <p className="text-muted">
-            En un proyecto de Supabase dedicado a este sitio, en la región de São Paulo (Brasil), separado de cualquier otro sistema.
-          </p>
-        </section>
-        <section>
-          <h2 className="mb-2 text-2xl">Pendiente de definir</h2>
-          <ul className="list-disc pl-5 text-muted">
-            <li>Responsable del tratamiento y canal de contacto.</li>
-            <li>Plazo de conservación de recetas y cotizaciones.</li>
-            <li>Procedimiento para acceder, corregir o eliminar el resto de tus datos. Hoy solo puedes eliminar tus recetas desde “Mi cuenta”; no hay botón para borrar la cuenta ni las cotizaciones.</li>
-            <li>Condiciones de venta y de pago.</li>
-          </ul>
-        </section>
-      </div>
-      <Link href="/mi-cuenta" className="btn btn-ghost mt-10">Ir a mi cuenta</Link>
-    </main>
+    <Info title="Privacidad" intro="Qué guardamos, para qué, y cómo pedir que lo borremos." toc={[["resumen", "En corto"], ["datos", "Qué guardamos"], ["receta", "Tu receta"], ["camara", "Tu cara y tu cámara"], ["quien", "Quién más los ve"], ["derechos", "Tus derechos"], ["responsable", "Responsable"]]}>
+      <section id="resumen"><h2>En corto</h2><ul><li>Puedes mirar y comprar sin crear una cuenta.</li><li>Tu receta la ven tú y quien la revisa. Nadie más.</li><li>Tu cara nunca sale de tu equipo.</li><li>No vendemos ni regalamos tus datos.</li></ul></section>
+      <section id="datos"><h2>Qué guardamos</h2>
+        <table className="in-table"><thead><tr><th scope="col">Dato</th><th scope="col">Para qué</th><th scope="col">Dónde</th></tr></thead><tbody>
+          <tr><th scope="row">Favoritos, carrito y comparación</th><td>Que los encuentres al volver</td><td>Solo en tu navegador</td></tr>
+          <tr><th scope="row">Nombre, correo, celular y dirección</th><td>Preparar, entregar y responder por tu compra</td><td>Nuestra base de datos</td></tr>
+          <tr><th scope="row">Correo y contraseña de tu cuenta</th><td>Que entres a ver tus pedidos. La contraseña se guarda cifrada y no la vemos</td><td>Nuestro servicio de acceso</td></tr>
+          <tr><th scope="row">Pedido y estado del pago</th><td>Entregar, dar garantía y cumplir con la contabilidad</td><td>Nuestra base de datos</td></tr>
+        </tbody></table><p>Usamos solo las cookies que necesita la página para mantener tu sesión y tu compra. No hay cookies de publicidad.</p></section>
+      <section id="receta"><h2>Tu receta</h2><p>Es un dato de salud, así que la tratamos aparte. La pedimos solo si compras lentes con aumento y nos autorizas a revisarla. El archivo queda en un espacio privado y se abre con un enlace que dura un minuto. Aceptamos JPG, PNG, WebP o PDF de hasta 4 MB.</p><p>Puedes borrarla tú desde <Link href="/mi-cuenta" className="lnk">Mi cuenta</Link>. Si ya fabricamos tus lentes, puede que debamos conservar un registro para responder por la garantía.</p></section>
+      <section id="camara"><h2>Tu cara y tu cámara</h2><p>El probador calcula dónde están tus ojos dentro de tu propio teléfono o computador. La imagen no se sube, no se guarda y no se usa para reconocerte. La cámara se enciende solo si tocas el botón y se apaga al cerrar, al cambiar de pestaña o al salir.</p></section>
+      <section id="quien"><h2>Quién más los ve</h2><p>Trabajamos con empresas que guardan o procesan datos por encargo nuestro: Supabase para la base de datos, con servidores en São Paulo, Brasil; Vercel para la página; y Mercado Pago para cobrar. A la empresa de despacho le damos solo lo que necesita para llegar a tu puerta. Si nos escribes por WhatsApp, también rigen las reglas de WhatsApp.</p></section>
+      <section id="derechos"><h2>Tus derechos</h2><p>Puedes pedirnos ver tus datos, corregirlos, borrarlos, llevártelos, oponerte a un uso o bloquearlos mientras se resuelve. También puedes retirar tu autorización cuando quieras. Es gratis y te respondemos dentro de 30 días corridos.</p><p><a className="btn-line" href={wa("Hola, quiero ejercer mis derechos sobre mis datos personales.")}>Pedirlo por WhatsApp</a></p><p>Si no te respondemos bien, puedes reclamar ante la Agencia de Protección de Datos Personales.</p></section>
+      <section id="responsable"><h2>Responsable</h2><Seller /></section>
+      <p className="fine">Versión del 30 de diciembre de 2026.</p>
+    </Info>
   );
 }

@@ -1,31 +1,40 @@
 import type { Metadata } from "next";
+import Link from "next/link";
+import { Info, wa } from "@/components/estudio/info";
 
-export const metadata: Metadata = { title: "Ayuda", description: "Preguntas frecuentes sobre marcos, recetas y cotizaciones." };
-
-const FAQ = [
-  ["¿Cómo compro mis lentes?", "Elige tu marco y solicita una cotización. Revisamos tu receta contigo y confirmamos el valor completo antes de pagar."],
-  ["¿El precio incluye cristales?", "Sí. El precio inicial de los ópticos incluye marco y cristales con antirreflejo. El filtro azul tiene un adicional visible. La graduación y las medidas se revisan para confirmar el total."],
-  ["¿Qué son los favoritos y la selección?", "Los favoritos son un guardado personal. La selección es la lista de marcos que enviarás a cotizar. Ambos se guardan solo en tu navegador."],
-  ["¿Cómo se tratan mis datos y mi receta?", "Puedes subir una foto o PDF desde Mi cuenta. Solo tú y el equipo autorizado pueden acceder al archivo. Un profesional lo revisa para preparar tus lentes."],
-  ["¿Puedo probarme los marcos?", "Sí: en el probador puedes subir tu foto, usar la cámara o elegir un modelo de demostración. El marco se alinea con tus ojos y puedes corregirlo con dos marcas. Las fichas que tengan un modelo 3D también permiten girarlo para explorar su forma."],
-  ["¿Por qué no veo ciertos marcos?", "Cada modelo se incorpora cuando hemos revisado su fotografía y precio. La disponibilidad se confirma en tu cotización."],
+export const metadata: Metadata = { title: "Preguntas", description: "Compra, receta, envío, cambios y probador: lo que más nos preguntan." };
+const L = ({ to, children }: { to: string; children: React.ReactNode }) => <Link href={to} className="lnk">{children}</Link>;
+const GROUPS: [string, string, [string, React.ReactNode][]][] = [
+  ["compra", "La compra", [
+    ["¿Qué incluye el precio?", "El par completo: marco y cristales. El envío se suma aparte y lo ves antes de pagar."],
+    ["¿Tengo que crear una cuenta?", <>No. La cuenta sirve para guardar tu receta y tus direcciones. <L to="/mi-cuenta">Crear cuenta</L></>],
+    ["¿Cómo pago?", "Con Mercado Pago. Los datos de tu tarjeta los escribes allá, nunca en esta página."],
+    ["¿El precio puede cambiar después?", "Solo si tu graduación necesita un cristal especial. Te avisamos antes de fabricar y tú decides si sigues o te devolvemos la plata."],
+    ["¿Qué hace el corazón?", "Guarda el marco en este equipo para que lo encuentres después. No lo vemos nosotros."],
+  ]],
+  ["receta", "La receta", [
+    ["¿Cuándo la mando?", "Después de pagar. Una foto derecha y con luz basta. También puedes subirla antes, desde tu cuenta."],
+    ["Mi receta no trae la distancia pupilar", <>No importa. Te ayudamos a medirla. <L to="/guia#dp">Qué es y cómo se mide</L></>],
+    ["¿Sirve una receta antigua?", "Depende de la fecha y de cuánto te haya cambiado la vista. Mándala y te decimos si conviene controlarte antes."],
+    ["¿Hacen bifocales y multifocales?", <>Sí, cotizando aparte: hay que medirte con el marco puesto. <a className="lnk" href={wa("Hola, quiero cotizar bifocales o multifocales.")}>Pedir cotización</a></>],
+    ["¿Para la pantalla necesito receta?", <>Si no usas aumento, no. <L to="/sin-aumento">Ver lentes para la pantalla</L></>],
+  ]],
+  ["probador", "El probador", [
+    ["¿Guardan mi cara?", "No. La cámara y las fotos se procesan en tu equipo. No se suben, no se guardan y se borran al cerrar."],
+    ["¿Me sirve para saber si me quedan?", "Te sirve para ver el estilo. El porte se decide con las medidas del marco, y la distancia pupilar no se saca de ahí."],
+    ["No me deja usar la cámara", "Revisa el permiso en tu navegador, o usa una foto tuya de frente."],
+  ]],
+  ["despues", "Cuando ya compraste", [
+    ["¿Puedo arrepentirme?", <>Los de sol y los sin aumento, dentro de 10 días. Los hechos con tu receta no. <L to="/cambios-y-garantia">Cambios y garantía</L></>],
+    ["No veo bien con mis lentes nuevos", <>Escríbenos. Los medimos y los comparamos con tu receta. Si el error es nuestro, lo arreglamos sin costo. <a className="lnk" href={wa("Hola, no veo bien con mis lentes nuevos.")}>Avisar por WhatsApp</a></>],
+    ["¿Cómo sigo mi pedido?", <>Con el enlace que te queda al pagar, o en <L to="/pedido">Mis pedidos</L> desde el mismo equipo.</>],
+    ["¿Cómo los cuido?", <L key="c" to="/cuidados">Cinco cosas que alargan la vida de tus lentes</L>],
+  ]],
 ];
-
 export default function AyudaPage() {
   return (
-    <main className="reading-page container-page max-w-3xl py-10 md:py-14">
-
-      <h1 className="mb-8 text-[clamp(40px,6vw,72px)]">Preguntas frecuentes</h1>
-      <div className="divide-y divide-line border-y border-line">
-        {FAQ.map(([q, a]) => (
-          <details key={q} className="group py-1">
-            <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-4 text-lg">
-              {q}<span aria-hidden="true" className="text-muted group-open:rotate-45">+</span>
-            </summary>
-            <p className="pb-4 text-muted">{a}</p>
-          </details>
-        ))}
-      </div>
-    </main>
+    <Info title="Preguntas" intro={<>Si la tuya no está, <a className="lnk" href={wa("Hola, tengo una pregunta.")}>escríbenos por WhatsApp</a>.</>} toc={GROUPS.map(([id, t]) => [id, t])}>
+      {GROUPS.map(([id, t, qs]) => <section key={id} id={id}><h2>{t}</h2>{qs.map(([q, a]) => <details key={q}><summary>{q}</summary><p>{a}</p></details>)}</section>)}
+    </Info>
   );
 }

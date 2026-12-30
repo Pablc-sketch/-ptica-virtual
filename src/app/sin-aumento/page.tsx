@@ -1,29 +1,31 @@
-import Image from 'next/image';
-import Link from 'next/link';
-import {Suspense} from 'react';
-import {getPublishedProducts} from '@/lib/catalog';
-import {CatalogClient} from '@/components/catalog-client';
-import {clp} from '@/lib/format';
-import {SCREEN_LENSES} from '@/lib/screen-lenses';
-export const metadata={title:'Lentes para pantallas · Sin aumento',description:'Tu estilo también frente a la pantalla. Marco + cristales con filtro de luz azul sin aumento, desde $38.000. Elige tu marco sin enviar receta.'};
-async function Frames(){
- let products;
- try{products=await getPublishedProducts();}catch{return <p role="alert">No pudimos cargar los marcos. <Link href="/sin-aumento">Reintentar</Link></p>;}
- return <CatalogClient products={products} screen/>;
+import type { Metadata } from "next";
+import Image from "next/image";
+import Link from "next/link";
+import { Suspense } from "react";
+import { Catalog } from "@/components/estudio/catalog";
+import { getPublishedProducts } from "@/lib/catalog";
+import { stockStates } from "@/lib/catalog-stock";
+import { clp } from "@/lib/format";
+import { getStorePricing } from "@/lib/store-price";
+
+export const metadata: Metadata = { title: "Lentes para la pantalla", description: "Marco y cristales con filtro azul, sin aumento y sin receta." };
+
+async function Price() { return <>{clp((await getStorePricing()).screensClp)}</>; }
+async function Frames() {
+  let products;
+  try { products = await getPublishedProducts(); } catch { return <p role="alert" className="wrap">No pudimos cargar los marcos. <Link href="/sin-aumento" className="lnk">Reintentar</Link></p>; }
+  return <Catalog products={products} stock={await stockStates(products.map((p) => p.id))} screen />;
 }
-export default function Page(){return <main className="container-page py-10">
- <section className="screen-hero" aria-labelledby="screen-title">
-  <div className="screen-hero-copy">
-   <h1 id="screen-title">¿Todo el día en el computador?</h1>
-   <p>Lentes con filtro azul y sin aumento. Eliges el marco y listo, no necesitas receta.</p>
-   <p className="screen-hero-price"><span>El par completo desde</span><strong>{clp(SCREEN_LENSES.fromClp)}</strong></p>
-   
-   <a href="#elige-tu-marco" className="btn mt-5">Elegir mi marco</a>
-  </div>
-  <div className="screen-hero-photo"><Image src="/products/ctx-optico-oslo-1.webp" alt="Marco Oslo negro sobre un escritorio, junto a un computador. Imagen ambientada" fill priority sizes="(min-width:768px) 45vw,100vw" className="object-cover"/><span className="screens-tag">Imagen ambientada</span></div>
- </section>
- <section id="elige-tu-marco" className="screen-collection" aria-labelledby="screen-frames-title"><h2 id="screen-frames-title" className="text-3xl mt-3 mb-5">Elige tu marco</h2>
-  <Suspense fallback={<p role="status">Cargando marcos…</p>}><Frames/></Suspense>
- </section>
- <section className="screen-prescription-note"><h2 className="text-2xl">¿Ya usas lentes con aumento?</h2><p>El filtro azul también se puede hacer con tu receta.</p><Link href="/marcos" className="arrow-link">Ver lentes con receta</Link></section>
-</main>;}
+export default function Page() {
+  return (
+    <main className="st">
+      <header className="cl-head">
+        <Image src="/products/ctx-optico-oslo-1.webp" alt="Marco Oslo negro sobre un escritorio, junto a un computador" fill priority sizes="100vw" style={{ objectPosition: "50% 55%" }} />
+        <div className="wrap"><h1>Todo el día frente a la pantalla</h1><p>Filtro azul, sin aumento y sin receta. El par completo desde <Price />.</p></div>
+        <small>Imagen ambientada</small>
+      </header>
+      <Suspense fallback={<p className="wrap pv-wait" role="status">Cargando marcos…</p>}><Frames /></Suspense>
+      <div className="wrap note"><h2>¿Ya usas lentes con aumento?</h2><p>El filtro azul también se hace con tu graduación. <Link href="/configurar" className="lnk">Arma los tuyos</Link>.</p><p className="fine">El filtro reduce el paso de luz azul. No corrige la vista ni reemplaza un control.</p></div>
+    </main>
+  );
+}

@@ -1,65 +1,89 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useId, useState, type CSSProperties } from "react";
+import { FramePhoto } from "@/components/estudio/frame-photo";
 import { addToCart, MAX_LINES } from "@/lib/cart";
 import type { CatalogProduct } from "@/lib/catalog-types";
-import { lensLabel, stockKey, unitPrice } from "@/lib/checkout/pricing";
+import { stockKey, unitPrice } from "@/lib/checkout/pricing";
 import type { Availability, CheckoutExtras, LensChoice, LensTreatment } from "@/lib/checkout/types";
 import { clp } from "@/lib/format";
+import { TONES, toneFor } from "@/lib/studio";
 
-const RX: { id: LensTreatment; name: string; note: string }[] = [
-  { id: "antirreflejo", name: "Antirreflejo", note: "Menos reflejos en la cara y en pantallas." },
-  { id: "filtro-azul", name: "Filtro de luz azul", note: "Filtra parte de la luz azul de las pantallas." },
-  { id: "basico", name: "Básico", note: "Transparente, con tu graduación." },
+export type Need = "lejos" | "cerca" | "pantalla" | "varias";
+const NEEDS: { id: Need; name: string; note: string }[] = [
+  { id: "lejos", name: "Ver de lejos", note: "Manejar, la calle, la tele. Con tu receta." },
+  { id: "cerca", name: "Leer de cerca", note: "El celular, los libros, el trabajo fino. Con tu receta." },
+  { id: "pantalla", name: "Solo para la pantalla", note: "Con filtro azul y sin aumento. No necesitas receta." },
+  { id: "varias", name: "Lejos y cerca en un solo lente", note: "Bifocal o multifocal. Hay que medirte, así que se cotiza." },
 ];
-const STOCK: Record<Availability["state"], string> = { en_stock: "Disponible", ultimas: "Últimas unidades", por_encargo: "Se prepara a pedido", agotado: "Agotado en este color", sin_dato: "Confirmamos disponibilidad antes de que pagues" };
+const LENSES: { id: LensTreatment; name: string; note: string }[] = [
+  { id: "basico", name: "Transparente", note: "Con tu graduación, sin tratamientos." },
+  { id: "antirreflejo", name: "Antirreflejo", note: "Menos brillos de noche y frente a la pantalla. En las fotos se te ven los ojos." },
+  { id: "filtro-azul", name: "Filtro azul", note: "Reduce el paso de luz azul. Deja un leve reflejo azulado." },
+];
+const STOCK: Record<Availability["state"], string> = { en_stock: "Disponible", ultimas: "Últimas unidades", por_encargo: "Se prepara a pedido", agotado: "Agotado en este color", sin_dato: "Confirmamos que haya de este color antes de que pagues" };
+const WHATSAPP = "https://wa.me/56975512281?text=";
 
-export function ChooseLens({ product: p, extras, stock, initialColor }: { product: CatalogProduct; extras: CheckoutExtras; stock: Record<string, Availability>; initialColor: string | null }) {
-  const router = useRouter(), variants = p.variants ?? [], solar = p.use === "solar";
-  const [color, setColor] = useState(initialColor ?? variants[0]?.id ?? null), [mode, setMode] = useState<"receta" | "sin_aumento">("receta");
-  const [treatment, setTreatment] = useState<LensTreatment>("antirreflejo"), [use, setUse] = useState<"lejos" | "cerca">("lejos"), [full, setFull] = useState(false);
-  const v = variants.find((x) => x.id === color), img = v?.front ?? p.images[0], availability = stock[stockKey(p.id, color)] ?? { state: "sin_dato" as const, onHand: null };
-  const lens: LensChoice = solar ? { kind: "sol" } : mode === "sin_aumento" ? { kind: "sin_aumento", treatment: "filtro-azul" } : { kind: "receta", use, treatment, prescription: "subir_despues" };
-  const price = unitPrice(p, lens, extras), soldOut = availability.state === "agotado";
-  const radio = "mt-1 h-5 w-5";
+export function ChooseLens({ product: p, extras, floor, stock, initialColor, initialNeed, initialLens }: {
+  product: CatalogProduct; extras: CheckoutExtras; floor: LensTreatment; stock: Record<string, Availability>; initialColor: string | null; initialNeed: Need | null; initialLens: LensTreatment | null;
+}) {
+  const router = useRouter(), id = useId(), looks = p.variants ?? [], solar = p.use === "solar", name = p.name.split(" · ")[0];
+  const offered = LENSES.filter((l) => extras[l.id] >= extras[floor]);
+  const [color, setColor] = useState(initialColor ?? looks[0]?.id ?? null), [need, setNeed] = useState<Need | null>(initialNeed);
+  const [treatment, setTreatment] = useState<LensTreatment>(offered.some((l) => l.id === initialLens) ? initialLens! : floor), [full, setFull] = useState(false);
+  const v = looks.find((x) => x.id === color), img = v?.front ?? p.images[0], colorName = v?.name ?? p.color;
+  const there = stock[stockKey(p.id, color)] ?? { state: "sin_dato" as const, onHand: null }, out = there.state === "agotado";
+  const lens: LensChoice | null = solar ? { kind: "sol" } : need === "pantalla" ? { kind: "sin_aumento", treatment: "filtro-azul" }
+    : need === "lejos" || need === "cerca" ? { kind: "receta", use: need, treatment, prescription: "subir_despues" } : null;
+  const price = lens && unitPrice(p, lens, extras), base = p.pairBasePriceClp ?? 0;
+  // El precio de partida ya trae el tratamiento inicial: se muestra lo que suma cada elección.
+  const first = base + (solar ? 0 : extras[floor]), more = price == null ? 0 : price - first;
+  const quote = `${WHATSAPP}${encodeURIComponent(`Hola, quiero cotizar ${name}${colorName ? ` en ${colorName.toLowerCase()}` : ""} con cristales bifocales o multifocales.`)}`;
+
   return (
-    <div className="grid gap-10 pb-16 lg:grid-cols-[1fr_1.1fr]">
-      <div className="min-w-0">
-        <div className="checkout-preview relative aspect-[4/3] overflow-hidden border border-line">{img && <Image src={img.url} alt={img.alt} fill priority sizes="(min-width:1024px) 45vw,100vw" className="object-contain" />}</div>
-        <p className="mt-3 text-sm text-muted">{[p.frameShape, p.material].filter(Boolean).join(" · ")}</p>
-        {p.isSample && <p className="mt-1 text-xs text-muted">Imagen retocada del marco.</p>}
+    <form className="cf" style={{ "--tone": TONES[toneFor(colorName)] } as CSSProperties} onSubmit={(e) => { e.preventDefault(); if (!lens) return; if (addToCart({ productId: p.id, variantId: color, lens, quantity: 1 })) router.push("/carrito"); else setFull(true); }}>
+      <div className="cf-stage">
+        <span className="sun" aria-hidden="true" />
+        <FramePhoto key={img.url} src={img.url} alt={img.alt} sizes="(max-width: 960px) 100vw, 46vw" priority zoom className="pv-in" />
+        <p><strong>{name}</strong>{colorName}</p>
       </div>
-      <form className="flex flex-col gap-7" onSubmit={(e) => { e.preventDefault(); if (addToCart({ productId: p.id, variantId: color, lens, quantity: 1 })) router.push("/carrito"); else setFull(true); }}>
-        {variants.length > 0 && <fieldset><legend className="mb-2">Color: <strong>{v?.name}</strong></legend>
-          <div className="flex flex-wrap gap-2">{variants.map((x) => (
-            <label key={x.id} className="color-swatch" title={x.name}><input type="radio" name="color" checked={x.id === color} onChange={() => setColor(x.id)} className="sr-only" />
-              <span aria-hidden="true" style={{ background: x.hex2 ? `linear-gradient(135deg, ${x.hex} 50%, ${x.hex2} 50%)` : x.hex }} /><span className="sr-only">{x.name}</span></label>))}
-          </div></fieldset>}
-        <p className="-mt-3 text-sm text-muted" aria-live="polite">{STOCK[availability.state]}</p>
-        {!solar && <>
-          <fieldset><legend className="mb-2">¿Cómo los vas a usar?</legend><div className="grid gap-2 sm:grid-cols-2">
-            {([["receta", "Con mi receta", "Cristales hechos con tu graduación."], ["sin_aumento", "Sin aumento", "Para pantallas, con filtro de luz azul."]] as const).map(([id, name, note]) => (
-              <label key={id} className={`lens-choice ${mode === id ? "is-selected" : ""}`}><input type="radio" name="modo" className={radio} checked={mode === id} onChange={() => setMode(id)} /><span><strong>{name}</strong><small>{note}</small></span></label>))}
-          </div></fieldset>
-          {mode === "receta" && <>
-            <fieldset><legend className="mb-2">Tu graduación es para ver</legend><div className="flex gap-6">
-              {(["lejos", "cerca"] as const).map((u) => <label key={u} className="flex min-h-11 items-center gap-2"><input type="radio" name="uso" className="h-5 w-5" checked={use === u} onChange={() => setUse(u)} />De {u}</label>)}
-            </div><p className="text-sm text-muted">¿Necesitas bifocales o multifocales? <Link href="/cotizar-receta" className="underline">Pide una cotización</Link>.</p></fieldset>
-            <fieldset><legend className="mb-2">Cristales</legend><div className="grid gap-2">
-              {RX.map((l) => { const c = unitPrice(p, { kind: "receta", use, treatment: l.id, prescription: "subir_despues" }, extras); return (
-                <label key={l.id} className={`lens-choice ${treatment === l.id ? "is-selected" : ""}`}><input type="radio" name="cristal" className={radio} checked={treatment === l.id} onChange={() => setTreatment(l.id)} /><span className="flex-1"><strong>{l.name}</strong><small>{l.note}</small></span><strong>{c === null ? "" : clp(c)}</strong></label>); })}
-            </div></fieldset></>}
-        </>}
-        <div className="border-t border-line pt-5">
-          <p className="flex items-baseline justify-between text-xl"><span>Marco y cristales</span><strong aria-live="polite">{price === null ? "" : clp(price)}</strong></p>
-          <p className="mt-1 text-sm text-muted">{lensLabel(lens.kind, lens.kind === "sol" ? null : lens.treatment, lens.kind === "receta" ? lens.use : null)}. El despacho se suma al finalizar.{mode === "receta" && !solar && " Nos envías tu receta después de pagar."}</p>
-          <button className="btn mt-5 w-full" disabled={price === null || soldOut}>{soldOut ? "Agotado" : "Agregar al carrito"}</button>
-          {full && <p role="alert" className="mt-3 text-sm">Tu carrito ya tiene {MAX_LINES} lentes distintos. <Link href="/carrito" className="underline">Revísalo</Link> antes de agregar otro.</p>}
-        </div>
-      </form>
-    </div>
+      <div className="cf-body">
+        <h1>{solar ? "Elige tu color" : "Arma tus lentes"}</h1>
+        {looks.length > 1 && (
+          <fieldset className="pv-colors cf-step"><legend>Color <span>{colorName}</span></legend>
+            <div>{looks.map((x) => (
+              <label key={x.id} title={x.name} className={x.id === color ? "is-on" : ""}><input type="radio" name={`${id}c`} checked={x.id === color} onChange={() => setColor(x.id)} />
+                <span style={{ "--tone": TONES[toneFor(x.name)] } as CSSProperties}><FramePhoto src={(x.front ?? p.images[0]).url} alt={x.name} sizes="120px" /></span></label>))}</div>
+          </fieldset>)}
+        <p className="cf-stock" role="status">{STOCK[there.state]}.</p>
+        {!solar && (
+          <fieldset className="cf-step"><legend>¿Para qué los quieres?</legend>
+            <div className="opt">{NEEDS.map((x) => <label key={x.id} className={need === x.id ? "is-on" : ""}><input type="radio" name={`${id}n`} checked={need === x.id} onChange={() => setNeed(x.id)} /><span><strong>{x.name}</strong><small>{x.note}</small></span></label>)}</div>
+          </fieldset>)}
+        {(need === "lejos" || need === "cerca") && (
+          <fieldset className="cf-step cf-new"><legend>¿Qué cristal?</legend>
+            <div className="opt">{offered.map((x) => <label key={x.id} className={treatment === x.id ? "is-on" : ""}><input type="radio" name={`${id}t`} checked={treatment === x.id} onChange={() => setTreatment(x.id)} /><span><strong>{x.name}</strong><small>{x.note}</small></span><b>{x.id === floor ? "Incluido" : `+ ${clp(extras[x.id] - extras[floor])}`}</b></label>)}</div>
+            <p className="fine">Fotocromáticos y polarizados se cotizan: <a className="lnk" href={`${WHATSAPP}${encodeURIComponent(`Hola, quiero cotizar ${name} con cristales fotocromáticos o polarizados.`)}`}>pregúntanos</a>. ¿Quieres ver el precio con tu graduación? <Link className="lnk" href={`/cotizar-receta?marco=${p.slug}`}>Calcúlalo aquí</Link>.</p>
+          </fieldset>)}
+        {need === "varias" && <div className="cf-step cf-new cf-ask"><h2>Esto lo vemos contigo</h2><p>Para bifocales y multifocales necesitamos la distancia de cada ojo y la altura con el marco puesto. No se puede sacar de una foto, así que te cotizamos sin costo.</p><a href={quote} className="btn-solid">Pedir cotización por WhatsApp</a></div>}
+        {lens && price != null && (
+          <section className="cf-sum" aria-labelledby={`${id}s`}><h2 id={`${id}s`} className="sr-only">Tu par</h2>
+            <dl aria-live="polite">
+              <div><dt>{solar ? "Marco y cristales de color" : need === "pantalla" ? "Marco y filtro azul sin aumento" : `Marco y cristales con tu receta, ${offered[0].name.toLowerCase()}`}</dt><dd>{clp(need === "pantalla" ? price : first)}</dd></div>
+              {need !== "pantalla" && more > 0 && <div><dt>{offered.find((l) => l.id === treatment)?.name} en vez de {offered[0].name.toLowerCase()}</dt><dd>+ {clp(more)}</dd></div>}
+              <div><dt>Envío</dt><dd>Lo ves antes de pagar</dd></div>
+              <div className="is-total"><dt>Tu par</dt><dd>{clp(price)}</dd></div>
+            </dl>
+            <button className="btn-buy" disabled={out}><span>{out ? "Agotado en este color" : "Agregar al carrito"}</span>{!out && <b>{clp(price)}</b>}</button>
+            {/* Decreto que regula la exclusión del retracto: va junto al precio, destacado y no más chico que él. */}
+            <p className="cf-law">{lens.kind === "receta" ? <><strong>Sin derecho a retracto:</strong> se fabrican con tu graduación. Si salen mal, corre la garantía legal de 6 meses.</> : <><strong>Con derecho a retracto:</strong> tienes 10 días desde que los recibes para arrepentirte, sin uso.</>}</p>
+            {lens.kind === "receta" && <p className="fine">Mandas tu receta después de pagar y la revisa un profesional antes de fabricar. Si necesitas otro cristal, te avisamos y decides tú.</p>}
+            {full && <p role="alert" className="cf-alert">Tu carrito ya tiene {MAX_LINES} lentes distintos. <Link href="/carrito" className="lnk">Revísalo</Link> antes de agregar otro.</p>}
+          </section>)}
+      </div>
+      {lens && price != null && <div className="pv-bar"><span><strong>{name}</strong>{colorName}</span><button className="btn-buy" disabled={out}><span>{out ? "Agotado" : "Agregar"}</span><b>{clp(price)}</b></button></div>}
+    </form>
   );
 }

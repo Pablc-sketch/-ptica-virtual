@@ -3,9 +3,12 @@
 import dynamic from "next/dynamic";
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useId, useRef, useState, type CSSProperties } from "react";
+import { addToCart } from "@/lib/cart";
+import { CompareButton } from "@/components/compare-button";
 import { clp } from "@/lib/format";
-import { toggleFavorite, useFavorites } from "@/lib/local-store";
+import { FavButton } from "./fav-button";
 import { FramePhoto } from "./frame-photo";
 
 const Viewer3D = dynamic(() => import("@/components/viewer3d"), { ssr: false, loading: () => <p className="pv-wait" role="status">Cargando el 3D…</p> });
@@ -14,9 +17,9 @@ export type ViewColor = { id: string | null; name: string; tone: string; front: 
 export type ViewLens = { id: string; name: string; note: string; totalClp: number };
 export type ViewScene = { url: string; alt: string };
 
-export function ProductView({ id, slug, name, kind, solar, colors, scenes, lenses, priceClp, initial, modelUrl, children }: {
+export function ProductView({ id, slug, name, kind, solar, colors, scenes, lenses, priceClp, initial, model, children }: {
   id: string; slug: string; name: string; kind: { label: string; href: string }; solar: boolean; colors: ViewColor[]; scenes: ViewScene[];
-  lenses: ViewLens[]; priceClp: number | null; initial: number; modelUrl: string | null; children: React.ReactNode;
+  lenses: ViewLens[]; priceClp: number | null; initial: number; model: { url: string; variantId: string | null; note: string } | null; children: React.ReactNode;
 }) {
   const [n, setN] = useState(initial);
   const [lens, setLens] = useState(lenses[0]?.id ?? null);
@@ -24,10 +27,16 @@ export function ProductView({ id, slug, name, kind, solar, colors, scenes, lense
   const [mode, setMode] = useState<"foto" | "3d">("foto");
   const [slide, setSlide] = useState(0);
   const rail = useRef<HTMLDivElement>(null);
-  const fav = useFavorites().includes(id);
+  const router = useRouter();
   const c = colors[n];
+  const spin = model && model.variantId === c.id ? model : null; // nunca se muestra el 3D de otro color
   const total = lenses.find((l) => l.id === lens)?.totalClp ?? priceClp;
   const buy = `/comprar/${slug}?${new URLSearchParams({ ...(c.id ? { color: c.id } : {}), ...(lens ? { cristal: lens } : {}) })}`;
+  // Los de sol no tienen nada más que elegir: van directo al carrito.
+  const add = () => { if (addToCart({ productId: id, variantId: c.id, lens: { kind: "sol" }, quantity: 1 })) router.push("/carrito"); else router.push(buy); };
+  const button = total == null ? null : solar
+    ? <button type="button" className="btn-buy" onClick={add}><span>Agregar al carrito</span><b>{clp(total)}</b></button>
+    : <Link href={buy} className="btn-buy" aria-label={`Comprar ${name}, ${clp(total)}`}><span>Comprar</span><b>{clp(total)}</b></Link>;
   const slides = 1 + (c.back ? 1 : 0) + scenes.length;
 
   const pick = (k: number) => {
@@ -43,8 +52,8 @@ export function ProductView({ id, slug, name, kind, solar, colors, scenes, lense
       <div className="pv-media">
         <div className="pv-rail" ref={rail} onScroll={(e) => setSlide(Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth))} tabIndex={0} role="group" aria-label={`Fotos de ${name}`}>
           <div className="pv-main">
-            {mode === "3d" && modelUrl
-              ? <Viewer3D url={modelUrl} onError={() => setMode("foto")} />
+            {mode === "3d" && spin
+              ? <div className="pv-spin"><Viewer3D url={spin.url} onError={() => setMode("foto")} /><small>{spin.note}</small></div>
               : <FramePhoto key={c.front.url} src={c.front.url} alt={c.front.alt} sizes="(max-width: 960px) 100vw, 64vw" priority zoom className="pv-in" />}
           </div>
           {c.back && <div className="pv-back"><FramePhoto key={c.back.url} src={c.back.url} alt={c.back.alt} sizes="(max-width: 960px) 100vw, 40vw" className="pv-in" /></div>}
@@ -53,16 +62,14 @@ export function ProductView({ id, slug, name, kind, solar, colors, scenes, lense
           ))}
         </div>
         {slides > 1 && <p className="pv-count" aria-hidden="true">{Math.min(slide + 1, slides)} de {slides}</p>}
-        {modelUrl && <button type="button" className="btn-line pv-3d" aria-pressed={mode === "3d"} onClick={() => { setMode(mode === "3d" ? "foto" : "3d"); rail.current?.scrollTo({ left: 0 }); }}>{mode === "3d" ? "Ver la foto" : "Girar en 3D"}</button>}
+        {spin && <button type="button" className="btn-line pv-3d" aria-pressed={mode === "3d"} onClick={() => { setMode(mode === "3d" ? "foto" : "3d"); rail.current?.scrollTo({ left: 0 }); }}>{mode === "3d" ? "Ver la foto" : "Girar en 3D"}</button>}
       </div>
 
       <div className="pv-panel">
         <nav aria-label="Ruta" className="pv-path"><Link href="/marcos">Marcos</Link><span aria-hidden="true">/</span><Link href={kind.href}>{kind.label}</Link></nav>
         <div className="pv-title">
           <h1>{name}</h1>
-          <button type="button" className="pv-fav" aria-pressed={fav} aria-label={fav ? `Quitar ${name} de favoritos` : `Guardar ${name} en favoritos`} onClick={() => toggleFavorite(id)}>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.3 4.7 13a4.8 4.8 0 0 1 6.8-6.8l.5.5.5-.5A4.8 4.8 0 0 1 19.3 13z" /></svg>
-          </button>
+          <FavButton id={id} name={name} />
         </div>
 
         {colors.length > 1 ? (
@@ -93,21 +100,19 @@ export function ProductView({ id, slug, name, kind, solar, colors, scenes, lense
         )}
         {solar && <p className="pv-note">El par completo, con sus cristales de color y sin aumento.</p>}
 
-        {total != null
-          ? <Link href={buy} className="btn-buy" aria-label={`Comprar ${name}, ${clp(total)}`}><span>Comprar</span><b>{clp(total)}</b></Link>
-          : <a href="https://wa.me/56975512281" className="btn-buy"><span>Preguntar el precio</span></a>}
+        {button ?? <a href="https://wa.me/56975512281" className="btn-buy"><span>Preguntar el precio</span></a>}
         <Link href={`/probador?marco=${slug}${c.id ? `&color=${c.id}` : ""}`} className="btn-line pv-try">Probármelos</Link>
+        <p className="cf-law">{solar ? <><strong>Con derecho a retracto:</strong> 10 días desde que los recibes, sin uso.</> : <><strong>Con receta, sin derecho a retracto:</strong> se hacen a tu medida. La garantía legal corre igual.</>}</p>
         <ul className="pv-facts">
           <li>Confirmamos que haya stock de tu color antes de que pagues.</li>
-          <li>El envío se cobra aparte, según tu comuna.</li>
+          <li>El envío se cobra aparte y lo ves antes de pagar.</li>
           {!solar && <li>Subes una foto de tu receta y la revisa un profesional.</li>}
         </ul>
+        <CompareButton id={id} />
         {children}
       </div>
 
-      {total != null && (
-        <div className="pv-bar"><span><strong>{name}</strong>{c.name}</span><Link href={buy} className="btn-buy" aria-label={`Comprar ${name}, ${clp(total)}`}><span>Comprar</span><b>{clp(total)}</b></Link></div>
-      )}
+      {button && <div className="pv-bar"><span><strong>{name}</strong>{c.name}</span>{button}</div>}
     </div>
   );
 }
