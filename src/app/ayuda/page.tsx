@@ -13,7 +13,7 @@ const GROUPS: [string, string, [string, React.ReactNode][]][] = [
     ["¿Qué hace el corazón?", "Guarda el marco en este equipo para que lo encuentres después. No lo vemos nosotros."],
   ]],
   ["receta", "La receta", [
-    ["¿Cuándo la mando?", "Antes de pagar. Si escribes los números y tu graduación entra en el precio, pagas al tiro. Si subes una foto o necesitas otro cristal, la revisamos primero y no te cobramos hasta que sepas cuánto sale."],
+    ["¿Cuándo la mando?", "Antes de pagar. Si escribes los números y tu graduación entra en el precio, pagas apenas confirmemos que el marco está. Si subes una foto o necesitas otro cristal, la revisamos primero y no te cobramos hasta que sepas cuánto sale."],
     ["Mi receta no trae la distancia pupilar", <>No importa. Te ayudamos a medirla. <L to="/guia#dp">Qué es y cómo se mide</L></>],
     ["¿Sirve una receta antigua?", "Depende de la fecha y de cuánto te haya cambiado la vista. Mándala y te decimos si conviene controlarte antes."],
     ["¿Hacen bifocales y multifocales?", <>Sí, cotizando aparte: hay que medirte con el marco puesto. <a className="lnk" href={wa("Hola, quiero cotizar bifocales o multifocales.")}>Pedir cotización</a></>],

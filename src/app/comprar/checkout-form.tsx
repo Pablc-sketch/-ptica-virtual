@@ -130,7 +130,7 @@ export function CheckoutForm({ rates, account }: { rates: ShippingRate[]; accoun
         <ul className="mt-4 divide-y divide-line border-y border-line">
           {cart.lines.map((l) => <li key={l.key} className="flex justify-between gap-4 py-3 text-sm"><span>{l.item.quantity > 1 && `${l.item.quantity} × `}<strong>{l.name}</strong><span className="block text-muted">{[l.color, l.lensLabel].filter(Boolean).join(". ")}</span></span><span className="whitespace-nowrap">{l.lineClp === null ? "" : clp(l.lineClp)}</span></li>)}
         </ul>
-        <dl className="mt-4 grid grid-cols-[1fr_auto] gap-x-4 gap-y-2 text-sm [&_dd]:text-right">
+        <dl className="mt-4 grid grid-cols-[1fr_auto] gap-y-2 text-sm [&_dd]:pl-4 [&_dd]:text-right">
           <dt>Subtotal</dt><dd>{clp(cart.subtotalClp)}</dd><dt>{rate?.method === "retiro" ? "Retiro" : "Envío"}</dt><dd>{rate ? (rate.priceClp ? clp(rate.priceClp) : "Sin costo") : "Por definir"}</dd>
           <dt className="border-t border-line pt-3 text-lg font-semibold">{rx.review ? "Total por confirmar" : "Total"}</dt><dd className="border-t border-line pt-3 text-lg font-semibold" aria-live="polite">{clp(total)}</dd>
         </dl>
