@@ -16,9 +16,9 @@ export function describeOrder(o: Pick<OrderView, "status" | "payment_state" | "c
   }
   if (o.status === "pending_payment" || o.status === "rejected") {
     const stock = o.stock_state === "por_confirmar";
-    if (o.rx_state === "por_revisar") return say("Estamos revisando tu receta", `No se cobró nada. ${stock ? "También confirmamos que el marco esté. " : ""}Te escribimos con el precio y también lo verás aquí. Si no te acomoda, no pagas.`);
+    if (o.rx_state === "por_revisar") return say("Estamos revisando tu receta", `No se cobró nada. ${stock ? "También confirmamos que el marco esté. " : ""}Te escribimos por WhatsApp con el precio y también lo verás aquí. Si no te acomoda, no pagas.`);
     if (o.rx_state === "otra") return say("Necesitamos otra receta", `${o.rx_message ?? "La anterior no se pudo leer."} No se cobró nada.`);
-    if (stock) return say("Estamos confirmando tu marco", "No se cobró nada. Revisamos que esté en la óptica y te escribimos. Recién ahí puedes pagar, aquí mismo.");
+    if (stock) return say("Estamos confirmando tu marco", "No se cobró nada. Revisamos que esté en la óptica y te escribimos por WhatsApp. Recién ahí puedes pagar, aquí mismo.");
     if (o.payment_state === "pendiente") return say("Tu pago está en revisión", "Mercado Pago aún no lo confirma. Guardamos tu marco mientras tanto; no pagues de nuevo.", false, true);
     if (o.status === "rejected") return say("El pago no se completó", "No se cobró nada. Puedes intentarlo de nuevo con el mismo medio u otro.", true, true);
     if (o.rx_state === "confirmada") return say("Tu receta está lista", o.total_before_rx !== null && o.total_before_rx !== o.total ? `Con tu graduación el total es ${clp(o.total)}. Antes era ${clp(o.total_before_rx)}. Paga solo si estás de acuerdo.` : `El precio se mantiene: ${clp(o.total)}. Ya puedes pagar.`, true, true);

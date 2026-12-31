@@ -88,9 +88,10 @@ function Pair({ rx, p, n, problem }: { rx: Rx; p: RxPair; n: number; problem: Rx
     <div id={id} tabIndex={-1} className="border-t border-line pt-5 outline-none first:border-t-0 first:pt-0">
       {rx.pairs.length > 1 && <p className="mb-2"><strong>{p.title}</strong><span className="block text-sm text-muted">{p.detail}</span></p>}
       {n > 0 && <div className="rx-segment rx-method mb-3" role="group" aria-label={`Receta de ${p.title}`}>
-        <button type="button" aria-pressed={d.same === true} onClick={() => set({ same: true })}>La misma receta<small>La del primer par</small></button>
+        <button type="button" aria-pressed={d.same === true} onClick={() => set({ same: true })}>La misma receta<small>Misma persona, misma graduación</small></button>
         <button type="button" aria-pressed={d.same === false} onClick={() => set({ same: false })}>Otra receta<small>Para otra persona u otro uso</small></button>
       </div>}
+      {shared && <p role="status" className="rx-help">Usamos la de {rx.pairs[0].title}.</p>}
       {!shared && !asked && <>
         <div className="rx-segment rx-method" role="group" aria-label="Cómo mandas tu receta" style={rx.saved.length ? { gridTemplateColumns: "repeat(auto-fit,minmax(150px,1fr))" } : undefined}>
           <button type="button" aria-pressed={d.mode === "escrita"} onClick={() => set({ mode: "escrita" })}>Escribirla<small>Sabes el precio al tiro</small></button>

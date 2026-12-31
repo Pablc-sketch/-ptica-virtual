@@ -107,7 +107,7 @@ export function ProductView({ id, slug, name, kind, solar, colors, scenes, lense
 
         {button ?? <a href="https://wa.me/56975512281" className="btn-buy"><span>Preguntar el precio</span></a>}
         <Link href={`/probador?marco=${slug}${c.id ? `&color=${c.id}` : ""}`} className="btn-line pv-try">Probármelos</Link>
-        <p className="cf-law">{solar ? <><strong>Con derecho a retracto:</strong> 10 días desde que los recibes, sin uso.</> : <><strong>Con receta, sin derecho a retracto:</strong> se hacen a tu medida. La garantía legal corre igual.</>}</p>
+        <p className="cf-law">{solar ? <><strong>Con derecho a retracto:</strong> 10 días desde que los recibes, sin uso.</> : <><strong>Con receta, sin derecho a retracto:</strong> se fabrican con tu graduación. Si no salen como dice tu receta, los rehacemos o te devolvemos la plata. La garantía legal de 6 meses corre igual.</>}</p>
         <ul className="pv-facts">
           <li>Confirmamos que haya stock de tu color antes de que pagues.</li>
           <li>El envío se cobra aparte y lo ves antes de pagar.</li>

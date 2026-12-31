@@ -67,6 +67,7 @@ describe("errores y textos", () => {
   it("no ofrece pagar un marco sin confirmar, y después sí", () => {
     expect(describeOrder({ ...base, stock_state: "por_confirmar" })).toMatchObject({ title: "Estamos confirmando tu marco", canPay: false, detail: expect.stringContaining("No se cobró nada") });
     expect(describeOrder({ ...base, rx_state: "por_revisar", stock_state: "por_confirmar" }).detail).toContain("el marco esté");
+    for (const x of [{ rx_state: "por_revisar" as const }, { stock_state: "por_confirmar" as const }]) expect(describeOrder({ ...base, ...x }).detail).toContain("por WhatsApp");
     expect(describeOrder({ ...base, rx_state: "confirmada", stock_state: "por_confirmar" }).canPay).toBe(false);
     expect(describeOrder({ ...base, stock_state: "confirmado" }).canPay).toBe(true);
     for (const o of [{ stock_state: "por_confirmar" }, { rx_state: "otra" }] as const) expect(demoWaits({ rx_state: "lista", ...o })).toBe(true); expect(demoWaits({ rx_state: "lista", stock_state: "confirmado" })).toBe(false);

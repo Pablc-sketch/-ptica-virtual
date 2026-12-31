@@ -31,7 +31,7 @@ it("el segundo par no hereda nada: hay que elegir", () => {
 });
 it("la misma se manda una vez; otra se escribe aparte", () => {
   const same = show(two, (r) => { r.set("a", written(-1)); r.set("b", { same: true }); });
-  expect(same.sent).toMatchObject([{ key: "a", from: "a", value: { od_sph: -1 } }, { key: "b", from: "a" }]); expect(same.rx.review).toBe(false);
+  expect(same.sent).toMatchObject([{ key: "a", from: "a", value: { od_sph: -1 } }, { key: "b", from: "a" }]); expect(same.rx.review).toBe(false); expect(same.html).toContain("Usamos la de Marco a"); expect(show(two).html).not.toContain("Usamos la de");
   const other = show(two, (r) => { r.set("a", written(-1)); r.set("b", { same: false, ...written(-3) }); });
   expect(other.html.match(/Ojo derecho/g)).toHaveLength(2); expect(other.sent.map((x) => x.value?.od_sph)).toEqual([-1, -3]);
 });
@@ -46,4 +46,8 @@ it("con foto o receta de la cuenta avisa que se revisa antes de elegir el archiv
 it("ningún signo viene elegido", () => {
   const html = renderToStaticMarkup(createElement(PowerField, { id: "x-sphere", label: "Esfera", value: { ...none }, onChange: () => {} }));
   expect(html).toContain("Primero elige el signo"); expect(html).not.toContain('aria-pressed="true"'); expect(html).toMatch(/<button[^>]*disabled=""[^>]*>1\.25</); expect(html).not.toMatch(/<button[^>]*disabled=""[^>]*>\+0\.00</);
+});
+it("el cero no lleva signo", () => {
+  const { html } = show([pair("a", "lejos")], (r) => r.set("a", written(0)));
+  expect(html).not.toContain("+0.00"); expect(html).toContain("<span>0.00</span>");
 });
