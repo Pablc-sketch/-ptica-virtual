@@ -1,4 +1,4 @@
-# Óptica virtual
+# Óptica Global
 
 Óptica online premium con marcos en 3D interactivos.
 

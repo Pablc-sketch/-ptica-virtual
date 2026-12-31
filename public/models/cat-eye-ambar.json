@@ -1,0 +1,77 @@
+{
+ "productId": "70e13021-72b1-43d8-9030-000000000002",
+ "variantId": null,
+ "glbUrl": "/models/cat-eye-ambar.glb",
+ "posterUrl": "/models/cat-eye-ambar/tres-cuartos.webp",
+ "sizeBytes": 956172,
+ "status": "borrador",
+ "accuracy": "referencial",
+ "origin": "blender",
+ "credit": null,
+ "mm": {
+  "frameWidth": 139,
+  "lensWidth": 53,
+  "lensHeight": 41.0,
+  "bridge": 16,
+  "temple": 144
+ },
+ "assumed": [
+  "Ancho total (calculado de la foto frontal con el calibre 53 y el puente 16)",
+  "Alto de la mica (calculado de la foto frontal)",
+  "Espesor del frente: 4,9 mm",
+  "Curva del frente",
+  "Curva y bajada de las varillas hacia la oreja",
+  "Cara interior de las varillas y plaquetas",
+  "Vetas del ámbar"
+ ],
+ "anchors": {
+  "bridge": [
+   0,
+   0,
+   0
+  ],
+  "hingeL": [
+   0.06704,
+   0.01118,
+   -0.01056
+  ],
+  "hingeR": [
+   -0.06705,
+   0.01118,
+   -0.01056
+  ],
+  "earL": [
+   0.06626,
+   0.00433,
+   -0.1024
+  ],
+  "earR": [
+   -0.06619,
+   0.00433,
+   -0.10241
+  ]
+ },
+ "fit": {
+  "offset": [
+   0,
+   0,
+   0
+  ],
+  "rotationDeg": [
+   0,
+   0,
+   0
+  ],
+  "scale": 1
+ },
+ "stills": [
+  "/models/cat-eye-ambar/tres-cuartos.webp",
+  "/models/cat-eye-ambar/frente.webp",
+  "/models/cat-eye-ambar/lado.webp",
+  "/models/cat-eye-ambar/a-ras-de-mesa.webp"
+ ],
+ "spin": {
+  "path": "/models/cat-eye-ambar/giro-{n}.webp",
+  "count": 36
+ }
+}

@@ -1,103 +1,69 @@
 "use client";
 
 import Link from "next/link";
-import { Brand } from "@/components/brand";
 import { useEffect, useRef, useState } from "react";
-import { useFavorites, useSelection } from "@/lib/local-store";
+import { Brand } from "@/components/brand";
+import { useCart } from "@/lib/cart";
+import { useFavorites } from "@/lib/local-store";
 
 const NAV = [
   { href: "/marcos", label: "Marcos" },
-  { href: "/sin-aumento", label: "Sin aumento" },
+  { href: "/marcos?categoria=sol", label: "De sol" },
+  { href: "/sin-aumento", label: "Para la pantalla" },
   { href: "/configurar", label: "Arma tus lentes" },
   { href: "/probador", label: "Probador" },
-  { href: "/comparar", label: "Comparar" },
-  { href: "/ayuda", label: "Ayuda" },
 ];
+const MORE = [
+  { href: "/cristales", label: "Cristales y precios" },
+  { href: "/comparar", label: "Comparar marcos" },
+  { href: "/mi-cuenta", label: "Mi cuenta" },
+  { href: "/pedido", label: "Mis pedidos" },
+  { href: "/ayuda", label: "Preguntas" },
+  { href: "/contacto", label: "Contacto" },
+];
+const Icon = ({ d }: { d: string }) => <svg viewBox="0 0 24 24" aria-hidden="true"><path d={d} /></svg>;
 
+/** Va encima de la portada y toma fondo al bajar; en qué páginas pasa eso lo decide estudio.css según lo que haya debajo. */
 export function SiteHeader() {
   const favs = useFavorites().length;
-  const sel = useSelection().length;
+  const bag = useCart().reduce((n, i) => n + i.quantity, 0);
   const [open, setOpen] = useState(false);
-  const wrap = useRef<HTMLDivElement>(null);
-  const toggle = useRef<HTMLButtonElement>(null);
+  const [top, setTop] = useState(true);
+  const dialog = useRef<HTMLDialogElement>(null);
 
-  // Menú móvil: se cierra con Escape (devolviendo el foco al botón) y al hacer clic fuera.
   useEffect(() => {
-    if (!open) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        setOpen(false);
-        toggle.current?.focus();
-      }
-    };
-    const onDown = (e: MouseEvent | TouchEvent) => {
-      if (!wrap.current?.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener("keydown", onKey);
-    document.addEventListener("mousedown", onDown);
-    document.addEventListener("touchstart", onDown);
-    return () => {
-      document.removeEventListener("keydown", onKey);
-      document.removeEventListener("mousedown", onDown);
-      document.removeEventListener("touchstart", onDown);
-    };
+    const on = () => setTop(window.scrollY < 24);
+    on();
+    window.addEventListener("scroll", on, { passive: true });
+    return () => window.removeEventListener("scroll", on);
+  }, []);
+  useEffect(() => {
+    const d = dialog.current;
+    if (!d) return;
+    if (open && !d.open) d.showModal();
+    if (!open && d.open) d.close();
   }, [open]);
-  const close = () => setOpen(false);
 
   return (
-    <header className="site-header">
-      <div className="container-page flex min-h-[72px] items-center justify-between gap-2 sm:gap-4">
-        <Link href="/" aria-label="Óptica Global, Visión sin fronteras, inicio" className="shrink-0">
-          <Brand />
-        </Link>
-        <nav aria-label="Principal" className="site-nav hidden gap-4 xl:gap-7 xl:flex">
-          {NAV.map((n) => (
-            <Link key={n.href} href={n.href} className="hover:text-olive">
-              {n.label}
-            </Link>
-          ))}
-        </nav>
-        <div className="header-actions flex items-center">
-          <Link href="/marcos?buscar=1" className="min-h-11 min-w-11 flex items-center justify-center" aria-label="Buscar marcos"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m15 15 6 6"/></svg></Link>
-          <Link href="/marcos?favoritos=1" className="hidden min-h-11 items-center px-2 hover:text-olive sm:flex">
-            Favoritos{favs > 0 && <span className="ml-1 text-muted">({favs})</span>}
-          </Link>
-          <Link href="/mi-cuenta" className="hidden min-h-11 items-center px-2 text-muted hover:text-olive lg:flex">
-            Mi cuenta
-          </Link>
-          <Link href="/cotizar" aria-label={`Selección${sel>0 ? `, ${sel} ${sel === 1 ? "marco" : "marcos"}` : ""}`} className="btn header-selection !min-h-11 !px-3 sm:!px-4">
-            <svg className="selection-icon" width="18" height="20" viewBox="0 0 20 22" fill="none" stroke="currentColor" strokeWidth="1.4" aria-hidden="true"><path d="M3 7h14l1 13H2L3 7Z"/><path d="M6 8V5a4 4 0 0 1 8 0v3"/></svg><span className="selection-label">Selección</span>{sel > 0 && <span className="header-count">{sel}</span>}
-          </Link>
-          <div ref={wrap} className="relative xl:hidden">
-            <button
-              ref={toggle}
-              type="button"
-              aria-expanded={open}
-              aria-controls="menu-movil"
-              onClick={() => setOpen((v) => !v)}
-              className="flex min-h-11 min-w-11 items-center justify-center border border-line"
-            >
-              <span className="sr-only">{open ? "Cerrar menú" : "Abrir menú"}</span>
-              <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
-                <path d={open ? "M4 4l12 12M16 4L4 16" : "M3 6h14M3 10h14M3 14h14"} stroke="currentColor" strokeWidth="1.5" />
-              </svg>
-            </button>
-            {open && (
-              <nav id="menu-movil" aria-label="Menú móvil" className="absolute right-0 top-12 flex w-56 flex-col border border-line bg-paper p-2 shadow-lg">
-                {NAV.map((n) => (
-                  <Link key={n.href} href={n.href} onClick={close} className="flex min-h-11 items-center px-3 hover:bg-sage">
-                    {n.label}
-                  </Link>
-                ))}
-                <Link href="/mi-cuenta" onClick={close} className="flex min-h-11 items-center px-3 hover:bg-sage">Mi cuenta</Link>
-                <Link href="/marcos?favoritos=1" onClick={close} className="flex min-h-11 items-center px-3 hover:bg-sage sm:hidden">
-                  Favoritos{favs > 0 && <span className="ml-1 text-muted">({favs})</span>}
-                </Link>
-              </nav>
-            )}
-          </div>
+    <header className={`hd ${top ? "is-top" : ""}`}>
+      <div className="wrap">
+        <Link href="/" aria-label="Óptica Global, inicio" className="hd-brand"><Brand /></Link>
+        <nav aria-label="Principal">{NAV.map((n) => <Link key={n.href} href={n.href}>{n.label}</Link>)}</nav>
+        <div className="hd-tools">
+          <Link href="/marcos?buscar=1" aria-label="Buscar marcos"><Icon d="M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM15.5 15.5 21 21" /></Link>
+          <Link href="/marcos?favoritos=1" className="hd-fav" aria-label={`Favoritos${favs ? `, ${favs}` : ""}`}><Icon d="M12 20.3 4.7 13a4.8 4.8 0 0 1 6.8-6.8l.5.5.5-.5a4.8 4.8 0 0 1 6.8 6.8z" />{favs > 0 && <i>{favs}</i>}</Link>
+          <Link href="/mi-cuenta" className="hd-acc" aria-label="Mi cuenta"><Icon d="M12 12.5a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20.5c.8-3.7 3.7-5.5 7.5-5.5s6.7 1.8 7.5 5.5" /></Link>
+          <Link href="/carrito" aria-label={`Carrito${bag ? `, ${bag} ${bag === 1 ? "par" : "pares"}` : ", vacío"}`}><Icon d="M5 8h14l1 12.5H4zM8.5 8V7a3.5 3.5 0 0 1 7 0v1" />{bag > 0 && <i>{bag}</i>}</Link>
+          <button type="button" className="hd-menu" aria-expanded={open} aria-controls="menu" onClick={() => setOpen(true)} aria-label="Abrir menú"><Icon d="M3 8h18M3 16h18" /></button>
         </div>
       </div>
+      <dialog ref={dialog} id="menu" className="mn" aria-label="Menú" onClose={() => setOpen(false)}>
+        <div className="mn-top"><Brand /><button type="button" onClick={() => setOpen(false)} aria-label="Cerrar menú"><Icon d="M5 5l14 14M19 5 5 19" /></button></div>
+        <nav aria-label="Menú" onClick={(e) => { if ((e.target as HTMLElement).closest("a")) setOpen(false); }}>
+          <div className="mn-big">{NAV.map((n) => <Link key={n.href} href={n.href}>{n.label}</Link>)}</div>
+          <div className="mn-small">{MORE.map((n) => <Link key={n.href} href={n.href}>{n.label}</Link>)}<Link href="/marcos?favoritos=1">Favoritos{favs > 0 && ` (${favs})`}</Link></div>
+        </nav>
+      </dialog>
     </header>
   );
 }

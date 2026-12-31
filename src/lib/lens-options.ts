@@ -1,4 +1,4 @@
-// Precios iniciales confirmados por Pablo el 21/10/2026. No son precios finales de un SKU.
+// Precios iniciales confirmados el 21/10/2026. No son precios finales de un SKU.
 // El extra azul sustituye al extra antirreflejo; nunca se suman entre sí.
 export const LENS_OPTIONS = [
   { id: "blanco", name: "Lente básico", extraClp: 0, fromClp: 28000, note: "Transparente, para el día a día con tu receta." },

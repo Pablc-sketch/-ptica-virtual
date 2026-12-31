@@ -1,36 +1,15 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Info } from "@/components/estudio/info";
 
-export const metadata: Metadata = { title: "Cómo funciona", description: "Del catálogo a la confirmación: así cotizas tus lentes." };
-
-const STEPS = [
-  ["Explora y guarda", "Filtra el catálogo, guarda favoritos (solo para ti, en este dispositivo) y agrega marcos a tu selección."],
-  ["Solicita tu cotización", "Cuéntanos cuáles te gustaron y cómo podemos contactarte. Te ayudamos a elegir los cristales y a conocer el valor completo."],
-  ["Revisamos tu receta", "Un profesional revisa tu receta y confirma los cristales adecuados para tu graduación."],
-  ["Confirma el total", "Recibe el detalle de marco, cristales y entrega antes de confirmar tu pedido."],
-  ["Tu entrega en Santiago", "La comuna, fecha y costo de entrega se acuerdan contigo al confirmar la cotización."],
+export const metadata: Metadata = { title: "Cómo funciona", description: "Del marco que te gustó a tus lentes listos, paso a paso." };
+const STEPS: [string, React.ReactNode][] = [
+  ["Elige el marco", <>Míralo de cerca, cambia el color y <Link href="/probador" className="lnk">pruébatelo con tu cámara</Link>. Si dudas del porte, compara las medidas con tus lentes actuales.</>],
+  ["Elige el cristal", "Lejos, cerca o pantalla. El precio cambia en pantalla mientras eliges, y ves qué suma cada cosa."],
+  ["Manda tu receta", "Va antes del pago. Escribe los números y sabes el precio al tiro. O sube una foto: la revisamos primero y te escribimos con el precio. Mientras tanto no te cobramos nada."],
+  ["Paga con el total a la vista", "Marco, cristales y envío en un solo número. Pagas en Mercado Pago, con o sin cuenta."],
+  ["Montamos y despachamos", "Un profesional revisa tu receta antes de fabricar. Después medimos los cristales ya montados contra ella y te mandamos el código para seguir el envío."],
 ];
-
 export default function ComoFuncionaPage() {
-  return (
-    <main className="reading-page container-page max-w-4xl py-10 md:py-14">
-      <p className="eyebrow">Proceso</p>
-      <h1 className="mb-8 text-[clamp(40px,6vw,72px)]">Cómo funciona</h1>
-      <ol className="space-y-6">
-        {STEPS.map(([t, d], i) => (
-          <li key={t} className="grid gap-2 border-t border-ink pt-4 sm:grid-cols-[120px_1fr]">
-            <span className="eyebrow">Paso {i + 1}</span>
-            <div><h2 className="text-2xl">{t}</h2><p className="mt-1 text-muted">{d}</p></div>
-          </li>
-        ))}
-      </ol>
-      <h2 className="mb-3 mt-14 text-3xl">Imágenes y 3D</h2>
-      <p className="max-w-[65ch] text-muted">
-        Las fichas muestran los marcos de la colección; las fotografías retocadas se identifican en cada ficha. En los marcos con vista 3D puedes girar y acercar
-        la imagen para conocer su forma. Para elegir el ajuste, compara las medidas de la ficha o pide orientación.
-        En el probador puedes ver el estilo sobre tu foto.
-      </p>
-      <Link href="/marcos" className="btn mt-8">Ver marcos</Link>
-    </main>
-  );
+  return <Info title="Cómo funciona" intro="Cinco pasos. Tú haces los primeros cuatro desde el celular." photo={{ url: "/products/ctx-optico-kensington-2.webp", alt: "Hombre con el marco Kensington", at: "48% 40%" }}><ol className="in-steps">{STEPS.map(([t, d]) => <li key={t}><h2>{t}</h2><p>{d}</p></li>)}</ol><p><Link href="/configurar" className="btn-solid">Armar mis lentes</Link></p></Info>;
 }

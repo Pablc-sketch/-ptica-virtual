@@ -1,6 +1,7 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { paymentsEnabled } from "@/lib/mercadopago";
 import { syncPayment } from "@/lib/store-orders";
+import { flushLentia } from "@/lib/lentia-store";
 import {validMpWebhook} from '@/lib/mp-webhook';
 
 // Aviso de Mercado Pago. No se confía en el cuerpo: solo se usa el id para consultar el pago a la API.
@@ -22,6 +23,8 @@ export async function POST(request: Request) {
       return NextResponse.json({ ok: false }, { status: 503 });
     }
     if (result.kind === "ignored" && result.reason === "amount_mismatch") console.warn("mercadopago_amount_mismatch");
+    // El pago ya quedó guardado. Lentia va después de responder: si falla, la cola lo reintenta.
+    if (result.kind === "synced") after(() => flushLentia(result.orderId).catch(() => console.error("lentia_flush_failed")));
   }
   return NextResponse.json({ ok: true });
 }

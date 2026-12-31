@@ -1,11 +1,14 @@
 import {Suspense} from "react";
 import type { Metadata } from "next";
-import { Manrope } from "next/font/google";
+import { Belleza, Hanken_Grotesk } from "next/font/google";
 import "./globals.css";
+import "./estudio.css";
+import "./tienda.css";
 import { SiteShell } from "@/components/site-shell";
 
 
-const manrope = Manrope({ subsets: ["latin"], variable: "--font-global", display: "swap" });
+const text = Hanken_Grotesk({ subsets: ["latin"], variable: "--font-global", display: "swap" });
+const display = Belleza({ subsets: ["latin"], weight: "400", variable: "--font-chart", display: "swap" });
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://opticaglobal.cl"),
@@ -13,8 +16,8 @@ export const metadata: Metadata = {
     type: "website",
     locale: "es_CL",
     siteName: "Óptica Global",
-    title: "Óptica Global — Tu forma de ver",
-    description: "Marcos ópticos y lentes de sol. Encuentra tu estilo y cotiza tus cristales con revisión profesional.",
+    title: "Óptica Global",
+    description: "Lentes con tu receta, de sol y para la pantalla. Eliges el marco, ves el precio completo y te llegan a la casa.",
     images: [{ url: "/img/banner-optico.webp", width: 1536, height: 1024, alt: "Óptica Global: estilo y visión, imagen de campaña" }],
   },
   twitter: {
@@ -23,14 +26,13 @@ export const metadata: Metadata = {
   },
   robots: { index: false, follow: false },
   icons: { icon: "/brand/logo-original.png" },
-  title: { default: "Óptica Global — Visión sin fronteras", template: "%s · Óptica Global" },
-  description:
-    "Marcos ópticos y lentes de sol. Elige tu estilo, compara colores y cotiza tus cristales con revisión profesional de tu receta.",
+  title: { default: "Óptica Global: lentes con tu receta, a tu casa", template: "%s · Óptica Global" },
+  description: "Lentes con tu receta, de sol y para la pantalla. Eliges el marco, ves el precio completo y te llegan a la casa.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="es-CL" className={`${manrope.variable} h-full antialiased`}>
+    <html lang="es-CL" className={`${text.variable} ${display.variable} h-full antialiased`}>
       <body className="flex min-h-full flex-col">
         <a
           href="#contenido"

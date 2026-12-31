@@ -3,7 +3,7 @@ import { frameDesign } from './frame-design';
 
 export const CATALOG_CATEGORIES = [
   ['', 'Todos'], ['mujer', 'Ópticos mujer'], ['hombre', 'Ópticos hombre'],
-  ['sol', 'Lentes de sol'], ['filtro-azul', 'Pantallas · sin aumento'],
+  ['sol', 'Lentes de sol'], ['filtro-azul', 'Para la pantalla'],
 ] as const;
 export type CatalogCategory = typeof CATALOG_CATEGORIES[number][0];
 export function categoryHref(category: CatalogCategory) {

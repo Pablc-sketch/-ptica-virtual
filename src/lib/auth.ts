@@ -1,8 +1,11 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getSession } from "@/lib/session";
+import { demoMode } from "@/lib/admin/demo-mode";
 
 export async function requireAdmin() {
+  // La versión de prueba nunca toca la base real, ni siquiera con una sesión válida.
+  if (demoMode()) throw new Error("demo_sin_base");
   const supabase = await createClient();
   const session = await getSession(supabase);
   // Un fallo del servicio de acceso no es "sin sesión": se informa en vez de reenviar al login.

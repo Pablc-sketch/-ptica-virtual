@@ -1,59 +1,127 @@
-import Image from 'next/image';
-import Link from 'next/link';
-import {Suspense} from 'react';
-import {HomeCampaigns} from '@/components/home-campaigns';
-import {ProductRail} from '@/components/product-rail';
-import {ProductCard} from '@/components/product-card';
-import {getPublishedProducts} from '@/lib/catalog';
-import {LENS_OPTIONS} from '@/lib/lens-options';
-import {clp} from '@/lib/format';
+import Image from "next/image";
+import Link from "next/link";
+import { cache, Suspense } from "react";
+import { Collections } from "@/components/estudio/collections";
+import { ColorCloseup } from "@/components/estudio/color-closeup";
+import { HeroStage, type HeroFrame } from "@/components/estudio/hero-stage";
+import { Tile } from "@/components/estudio/tile";
+import { getPublishedProducts } from "@/lib/catalog";
+import type { CatalogProduct } from "@/lib/catalog-types";
+import { clp } from "@/lib/format";
+import { productPrice } from "@/lib/product-price";
+import { getSiteContent, type SiteContent } from "@/lib/site-content";
+import { getStorePricing } from "@/lib/store-price";
+import { TONES, toneFor } from "@/lib/studio";
 
-const CATEGORIES=[
- {name:'Ópticos mujer',detail:'Tu marco, con los cristales de tu receta',href:'/marcos?categoria=mujer',image:'/img/cat-mujer.webp'},
- {name:'Ópticos hombre',detail:'Diseños para preparar con tu receta',href:'/marcos?categoria=hombre',image:'/img/cat-hombre.webp'},
- {name:'Lentes de sol',detail:'Cristales de sol, sin aumento',href:'/marcos?categoria=sol',image:'/img/cat-sol.webp'},
- {name:'Lentes para pantallas',detail:'Filtro azul · Sin aumento · Desde $38.000',href:'/sin-aumento',image:'/img/cat-filtro-azul.webp'},
-];
-const LENS_IMAGES=['/img/cristal-basico.webp','/img/cristal-antirreflejo.webp','/img/cristal-filtro-azul.webp'];
-const LENS_DETAIL=['Cristal transparente para el día a día.','Menos reflejos en la cara y en las pantallas.','Filtra parte de la luz azul de las pantallas.'];
-const GUIDE=[
- {id:'envios',title:'Envíos',text:'Cómo coordinamos el despacho de tus lentes a tu dirección.'},
- {id:'dp',title:'¿Qué es la DP?',text:'La distancia pupilar: qué es y por qué importa en tus lentes.'},
- {id:'receta',title:'Cómo leer tu receta',text:'ESF, CIL, EJE y ADD explicados en simple.'},
- {id:'enviar-receta',title:'Cómo enviar tu receta',text:'Súbela de forma privada desde tu cuenta o escríbenos.'},
-];
+const WHATSAPP = "https://wa.me/56975512281";
+const load = cache(() => getPublishedProducts().catch(() => [] as CatalogProduct[]));
+const shortName = (n: string) => n.split(" · ")[0];
 
-async function Products(){
- let products;
- try{products=await getPublishedProducts();}catch{return <p className="text-muted" role="status">No pudimos cargar los marcos en este momento.</p>;}
- if(!products.length)return null;
- // Llegan del más nuevo al más antiguo: los 4 primeros son "recién llegados"; con catálogo suficiente, el carrusel no los repite.
- const newest=products.slice(0,4), rail=products.length>8?products.slice(4):products;
- return <>
-  <section className="container-page home-rail-section" aria-labelledby="favoritos-title">
-   <div className="section-intro"><div><p className="eyebrow">Elegidos por el equipo</p><h2 id="favoritos-title">Favoritos de la casa.</h2></div><Link href="/marcos" className="arrow-link">Todos los marcos ↗</Link></div>
-   <ProductRail products={rail} label="Favoritos de la casa"/>
-  </section>
-  <section className="container-page home-rail-section" aria-labelledby="nuevos-title">
-   <div className="section-intro"><div><p className="eyebrow">Recién llegados</p><h2 id="nuevos-title">Lo nuevo en la tienda.</h2></div></div>
-   <div className="new-arrivals">{newest.map(p=><ProductCard key={p.id} p={p}/>)}</div>
-  </section>
- </>;
+function look(p: CatalogProduct, color: string | null) {
+  const v = p.variants?.find((x) => x.name === color) ?? p.variants?.[0];
+  const front = v?.front ?? p.images[0];
+  return { front, back: v?.back ?? null, color: v?.name ?? p.color, href: `/marcos/${p.slug}${v ? `?color=${v.id}` : ""}` };
 }
 
-export default function Home(){return <main>
- <HomeCampaigns/>
- <div className="store-benefits container-page"><span>✓ Revisión por profesionales</span><span>✓ Pruébalos en tus fotos</span><a href="https://wa.me/56975512281">✓ Atención por WhatsApp</a></div>
- <section className="container-page discovery-section" aria-labelledby="estilos-title"><div className="section-intro"><div><p className="eyebrow">Encuentra tu estilo</p><h2 id="estilos-title">Tus próximos favoritos.</h2></div></div><div className="discovery-grid">{CATEGORIES.map(c=><Link href={c.href} className="discovery-card" key={c.name}><div><Image src={c.image} alt="" fill sizes="(min-width:768px) 25vw,50vw"/></div><h3>{c.name}<span aria-hidden="true">↗</span></h3><p>{c.detail}</p></Link>)}</div></section>
- <Suspense fallback={<p className="container-page text-muted" role="status">Cargando marcos…</p>}><Products/></Suspense>
- <section className="container-page collections-section" aria-labelledby="colecciones-title">
-  <div className="section-intro"><div><p className="eyebrow">Colecciones destacadas</p><h2 id="colecciones-title">Historias para mirar.</h2></div></div>
-  <div className="collections-grid">
-   <Link href="/marcos?categoria=mujer" className="collection-card collection-art"><div className="collection-media"><Image src="/img/col-arte.webp" alt="Marco de carey sobre una escultura, imagen ambientada" fill sizes="(min-width:768px) 33vw,100vw" className="object-cover"/></div><footer><p className="eyebrow">Colección Galería</p><h3>Color con firma propia.</h3></footer></Link>
-   <Link href="/marcos?uso=solar" className="collection-card collection-split"><div className="collection-media split"><div><Image src="/img/col-verano-optico.webp" alt="Persona con lentes ópticos en verano, imagen ambientada" fill sizes="(min-width:768px) 17vw,50vw" className="object-cover"/></div><div><Image src="/img/col-verano-sol.webp" alt="Persona con lentes de sol en verano, imagen ambientada" fill sizes="(min-width:768px) 17vw,50vw" className="object-cover"/></div></div><footer><p className="eyebrow">Colección de verano</p><h3>Ópticos y de sol.</h3></footer></Link>
-   <Link href="/marcos" className="collection-card collection-essentials"><div className="collection-media"><Image src="/img/col-esenciales.webp" alt="Cuatro marcos sobre lino, imagen ambientada" fill sizes="(min-width:768px) 33vw,100vw" className="object-cover"/></div><footer><p className="eyebrow">Esenciales</p><h3>Líneas suaves para todos los días.</h3></footer></Link>
-  </div>
- </section>
- <section className="container-page price-section" aria-labelledby="precios-title"><div className="section-intro"><div><p className="eyebrow">Cristales con receta</p><h2 id="precios-title">Tu par, a tu manera.</h2></div><Link href="/cristales" className="arrow-link">Explorar tratamientos ↗</Link></div><div className="home-price-grid">{LENS_OPTIONS.map((o,i)=><Link href="/configurar" key={o.id} className="home-price-option"><div className="lens-photo"><Image src={LENS_IMAGES[i]??LENS_IMAGES[0]} alt="" fill sizes="(min-width:768px) 30vw,100vw" className="object-cover"/></div><span className="eyebrow">Marco y cristales con receta desde</span><strong>{clp(o.fromClp)}</strong><span>{o.name}<span aria-hidden="true">↗</span></span><p className="text-sm text-muted">{LENS_DETAIL[i]??o.note}</p></Link>)}</div><p className="price-footnote">El precio final depende del marco y de tu graduación. Lo confirmamos al revisar tu receta.</p><Link href="/sin-aumento" className="arrow-link mt-4">¿Sin aumento? Descubre los lentes para pantallas desde $38.000 →</Link></section>
- <section className="container-page guide-section" aria-labelledby="guia-title"><div className="section-intro"><div><p className="eyebrow">Tu primera compra</p><h2 id="guia-title">Guía para tu primera compra.</h2></div><Link href="/guia" className="arrow-link">Ver la guía ↗</Link></div><ol className="guide-grid">{GUIDE.map((g,i)=><li key={g.id}><Link href={`/guia#${g.id}`}><span className="journey-num">0{i+1}</span><h3>{g.title}</h3><p>{g.text}</p></Link></li>)}</ol></section>
- </main>;}
+async function Hero({ c }: { c: SiteContent }) {
+  const [products, pricing] = await Promise.all([load(), getStorePricing()]);
+  const frames = c.hero.slides.filter((s) => s.visible).flatMap((s): HeroFrame[] => {
+    const p = products.find((x) => x.slug === s.productSlug);
+    if (!p) return [];
+    const l = look(p, s.color);
+    return [{ id: s.id, word: s.word, tone: TONES[s.tone], src: l.front.url, alt: `Marco ${shortName(p.name)}${l.color ? `, ${l.color.toLowerCase()}` : ""}`, href: l.href, name: shortName(p.name), price: `${p.use === "solar" ? "De sol, desde" : "Con tu receta, desde"} ${productPrice(p).text.replace(/^Desde /, "")}`, scene: s.scene ?? null }];
+  });
+  const from = clp(pricing.pairBaseClp + pricing.extras[pricing.startingTreatment]);
+  const copy = (
+    <>
+      <h1>{c.hero.title}</h1>
+      <p>{c.hero.text.replace("{precio}", from)}</p>
+      <div className="hs-cta"><Link href={c.hero.cta.href} className="btn-solid">{c.hero.cta.label}</Link>{c.hero.secondary && <Link href={c.hero.secondary.href} className="lnk">{c.hero.secondary.label}</Link>}</div>
+    </>
+  );
+  return frames.length ? <HeroStage frames={frames} autoplayMs={c.hero.autoplayMs}>{copy}</HeroStage> : <section className="wrap hs-plain">{copy}</section>;
+}
+
+async function Showcase({ c }: { c: SiteContent }) {
+  const products = await load();
+  const opt = products.filter((p) => p.use !== "solar").length, sun = products.length - opt;
+  const tiles = c.showcase.tiles.flatMap((t) => { const p = products.find((x) => x.slug === t.productSlug); return p ? [{ t, p, l: look(p, t.color) }] : []; });
+  if (!tiles.length) return null;
+  return (
+    <section className="wrap sc" aria-labelledby="sc-title">
+      <header><h2 id="sc-title">{c.showcase.title}</h2><p>{opt} marcos ópticos y {sun} de sol. <Link href="/marcos" className="lnk">Verlos todos</Link></p></header>
+      <div className="sc-grid">
+        {tiles.map(({ t, p, l }) => t.size === "escena" && t.media ? (
+          <Link key={p.id} href={l.href} className="sc-scene">
+            <span><Image src={t.media.src} alt={t.media.alt} fill sizes="(max-width: 760px) 100vw, 58vw" style={{ objectPosition: `${t.media.focal[0]}% ${t.media.focal[1]}%` }} />{t.media.staged && <small>Imagen ambientada</small>}</span>
+            <span className="tl-meta"><strong>{shortName(p.name)}</strong><span>{productPrice(p).text}</span>{l.color && <small>{l.color}</small>}</span>
+          </Link>
+        ) : (
+          <Tile key={p.id} href={l.href} name={shortName(p.name)} detail={l.color} price={productPrice(p).text} tone={TONES[toneFor(l.color)]} front={l.front.url} back={l.back?.url} alt={l.front.alt} sizes="(max-width: 760px) 100vw, 40vw" />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+async function Closeup({ c }: { c: SiteContent }) {
+  const p = (await load()).find((x) => x.slug === c.closeup.productSlug);
+  const colors = (p?.variants ?? []).filter((v) => v.front).map((v) => ({ id: v.id, name: v.name, tone: TONES[toneFor(v.name)], src: v.front!.url, alt: v.front!.alt }));
+  return p && colors.length > 1 ? <ColorCloseup title={c.closeup.title} text={c.closeup.text} href={`/marcos/${p.slug}`} colors={colors} /> : null;
+}
+
+async function Prices() {
+  const p = await getStorePricing();
+  const rows = [
+    ["Con tu receta", "Marco y cristales antirreflejo, para lejos o para cerca.", p.pairBaseClp + p.extras.antirreflejo, "/configurar"],
+    ["Con receta y filtro azul", "Lo mismo, con filtro de luz azul en vez de antirreflejo.", p.pairBaseClp + p.extras["filtro-azul"], "/configurar"],
+    ["Para la pantalla", "Marco y cristales con filtro azul, sin aumento.", p.screensClp, "/sin-aumento"],
+    ["De sol", "El par completo, con sus cristales de color.", p.sunClp, "/marcos?categoria=sol"],
+  ] as const;
+  return (
+    <section className="wrap pr" aria-labelledby="pr-title">
+      <h2 id="pr-title">Esto cuesta el par completo</h2>
+      <ul>{rows.map(([n, d, v, h]) => <li key={n}><Link href={h}><strong>{n}</strong><span>{d}</span><b>{clp(v)}</b></Link></li>)}</ul>
+      <p className="fine">Precios desde. El envío va aparte. Si tu graduación necesita un cristal especial, te damos el precio antes de cobrarte.</p>
+    </section>
+  );
+}
+
+const STEPS = [
+  ["Elige tu marco", "Si dudas, míratelo puesto en una foto."],
+  ["Manda tu receta", "Antes de pagar, para darte el precio con tu graduación."],
+  ["Paga con el total a la vista", "Marco, cristales y envío, sin sorpresas al final."],
+  ["Recíbelos en tu casa", "Montamos los cristales y te los despachamos."],
+];
+const FAQ = [
+  ["Mi receta no trae la distancia pupilar", <>Parte igual. Es la distancia entre tus pupilas y te ayudamos a medirla. <Link href="/guia#dp" className="lnk">Cómo se mide</Link></>],
+  ["¿El precio puede subir?", "Lo sabes antes de pagar. Si tu graduación necesita un cristal especial, primero te damos el precio y tú decides."],
+  ["¿Hacen multifocales?", <>Sí, pero hay que medirte con el marco puesto, así que se cotizan aparte. <a href={WHATSAPP} className="lnk">Pregunta por WhatsApp</a></>],
+  ["¿Puedo cambiarlos?", <>Los de sol y los sin aumento, dentro de 10 días. Los hechos con tu receta no se devuelven porque te gustó otro, pero sí si salieron mal. <Link href="/cambios-y-garantia" className="lnk">Cambios y garantía</Link></>],
+] as const;
+
+export default async function Home() {
+  const c = await getSiteContent();
+  const on = (id: SiteContent["sections"][number]["id"]) => c.sections.find((s) => s.id === id)?.visible !== false;
+  return (
+    <main className="st">
+      {on("hero") && <Suspense fallback={<div className="hs hs-wait" role="status"><span className="sr-only">Cargando la portada</span></div>}><Hero c={c} /></Suspense>}
+      {on("novedades") && <Suspense fallback={null}><Showcase c={c} /></Suspense>}
+      {on("materiales") && <Suspense fallback={null}><Closeup c={c} /></Suspense>}
+      {on("colecciones") && <section className="wrap cs" aria-labelledby="cs-title"><h2 id="cs-title">¿Qué andas buscando?</h2><Collections items={c.collections.filter((x) => x.visible)} /></section>}
+      {on("probador") && (
+        <section className="tr" aria-labelledby="tr-title">
+          <div className="tr-photo"><Image src={c.portrait.src} alt={c.portrait.alt} fill sizes="(max-width: 860px) 100vw, 60vw" style={{ objectPosition: `${c.portrait.focal[0]}% ${c.portrait.focal[1]}%` }} />{c.portrait.staged && <small>Imagen ambientada</small>}</div>
+          <div className="tr-copy"><h2 id="tr-title">Míratelos puestos</h2><p>Con la cámara o con una foto tuya. Todo pasa en tu equipo: no guardamos tu cara ni la mandamos a ninguna parte.</p><Link href="/probador" className="btn-solid is-light">Abrir el probador</Link></div>
+        </section>
+      )}
+      {on("cristales") && <Suspense fallback={null}><Prices /></Suspense>}
+      {on("pasos") && (
+        <section className="wrap pq" aria-labelledby="pq-title">
+          <div><h2 id="pq-title">De tu receta a tu casa</h2><ol>{STEPS.map(([t, d]) => <li key={t}><strong>{t}</strong><span>{d}</span></li>)}</ol></div>
+          <div className="pq-faq">{FAQ.map(([q, a]) => <details key={q}><summary>{q}</summary><p>{a}</p></details>)}</div>
+        </section>
+      )}
+    </main>
+  );
+}
