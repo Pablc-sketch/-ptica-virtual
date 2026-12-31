@@ -5,6 +5,7 @@ import { addDays, dayKey, rangeFor } from "@/lib/admin/dates";
 import { demoMode } from "@/lib/admin/demo-mode";
 import * as seed from "@/lib/admin/demo-seed";
 import { apply, buildState, decodeActions, encodeActions, usedCredits, type DemoAction } from "@/lib/admin/demo-state";
+import { waitsStock } from "@/lib/admin/order-rx";
 import { canMove, isSale, ORDER_STATUSES } from "@/lib/admin/order-status";
 import { LENS_EXTRA, marginFor } from "@/lib/admin/pricing";
 import { csvCell, matchesOrder } from "@/lib/admin/search";
@@ -130,6 +131,13 @@ describe("stock", () => {
 
 describe("acciones en la versión de prueba", () => {
   const t = NOW.getTime();
+  it("un marco sin stock cargado no se puede cobrar hasta confirmarlo", () => {
+    const s = buildState([], NOW), o = s.orders.find(waitsStock)!, t = NOW.getTime();
+    expect(o.status).toBe("pending_payment"); expect(s.stock.some((i) => i.productId === o.productId && i.variantId === o.variantId)).toBe(false);
+    expect(() => apply(s, { a: "order", id: o.id, to: "paid", note: "Transferencia", t }, NOW)).toThrow("stock_pending");
+    apply(s, { a: "marco", id: o.id }, NOW); expect(waitsStock(o)).toBe(false); expect(() => apply(s, { a: "marco", id: o.id }, NOW)).toThrow("status_conflict");
+    apply(s, { a: "order", id: o.id, to: "paid", note: "Transferencia", t }, NOW); expect(o.status).toBe("paid");
+  });
   it("vender descuenta, cancelar devuelve", () => {
     const s = buildState([], NOW), item = s.stock.find((i) => i.onHand > 1)!, o = s.orders.find((x) => x.status === "pending_payment")!;
     Object.assign(o, { productId: item.productId, variantId: item.variantId, quantity: 1 });

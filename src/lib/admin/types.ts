@@ -6,6 +6,7 @@ import type { Member, Role } from "./roles";
 import type { OrderStatus } from "./order-status";
 import type { OrderMoney } from "./refunds";
 import type { OrderRx, RxState } from "./order-rx";
+import type { OrderStock } from "@/lib/checkout/types";
 import type { FrameModel } from "@/lib/model3d/frame-model";
 import type { FrameSheet } from "@/lib/model3d/glb-tools";
 import type { ModelJobStatus, ModelOptions } from "./model-options";
@@ -18,7 +19,7 @@ export type ShipTo = { recipient?: string; phone?: string; region?: string; comu
 export type Order = {
   id: string; createdAt: string; paidAt: string | null; status: OrderStatus;
   productId: string; variantId: string | null; productName: string; colorName: string | null;
-  lens: LensOption | null; needsRx: boolean; rxState?: RxState; quantity: number; unitClp: number; totalClp: number;
+  lens: LensOption | null; needsRx: boolean; rxState?: RxState; stockState?: OrderStock; quantity: number; unitClp: number; totalClp: number;
   /** Devuelto de lo cobrado. Ventas y margen siempre lo descuentan. */
   refundedClp?: number;
   buyerName: string; buyerEmail: string; buyerPhone: string; shipTo: ShipTo; paymentId: string | null;
@@ -27,7 +28,9 @@ export type Order = {
 };
 export type OrderEvent = { id: number; from: OrderStatus; to: OrderStatus; note: string | null; byPayment: boolean; createdAt: string };
 export type SupplierRef = { supplierCode: string; colorCode: string | null; confirmed: boolean };
-export type OrderDetail = { order: Order; events: OrderEvent[]; supplier: SupplierRef | null };
+/** Cada par del pedido. `unknownStock`: no tiene saldo cargado ni vínculo con Lentia. */
+export type OrderLine = { name: string; color: string | null; lens: string; quantity: number; totalClp: number; unknownStock: boolean };
+export type OrderDetail = { order: Order; events: OrderEvent[]; supplier: SupplierRef | null; lines?: OrderLine[] };
 
 export type Variant = { id: string; name: string; hex: string; hex2: string | null; image: string | null };
 export type Product = {
@@ -86,6 +89,8 @@ export interface AdminData {
   /** Confirma el precio de cada par con la receta a la vista. Recién ahí se puede pagar. */
   confirmRx(i: { orderId: string; expectedTotalClp: number; prices: Record<string, number> }): Promise<Result>;
   askRx(orderId: string, message: string): Promise<Result>;
+  /** El marco está: recién ahí se puede pagar. También ventas, que ya maneja el stock. */
+  confirmStock(orderId: string): Promise<Result>;
   refund(i: { id: string; orderId: string; paymentId: string; amountClp: number; reason: string }): Promise<Result>;
   /** Cuadre entre la tienda, Mercado Pago y Lentia para los pedidos pagados entre esos días, con los avisos abiertos. Solo administración. */
   cash(from: string, to: string): Promise<Cash>;

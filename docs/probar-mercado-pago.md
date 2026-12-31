@@ -23,6 +23,8 @@ En una ventana de incógnito, con la sesión del Comprador de prueba y las [tarj
 
 Repetir el 1 desde un celular.
 
+Antes de pagar, el pedido de prueba pide confirmar que el marco está, porque ninguno tiene stock cargado: usa el botón **Confirmar que el marco está** de la misma página.
+
 Los de sol no piden receta. Con receta, escribe una inventada: esfera −1,00 en los dos ojos entra en el precio y deja pagar; −6,00 queda por revisar, y la misma página trae los botones para confirmar el precio o pedir otra.
 
 ## Qué no se puede probar así

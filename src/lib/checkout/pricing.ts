@@ -43,6 +43,11 @@ export function cartKey(i: CartItem): string {
   return [i.productId, i.variantId ?? "", l.kind, l.kind === "sol" ? "" : l.treatment, l.kind === "receta" ? l.use : ""].join("|");
 }
 
+/** Una receta por par: dos lentes iguales con aumento son dos líneas, cada una con la suya. Así llegan a la base. */
+export const onePerRx = (items: CartItem[]): CartItem[] => items.flatMap((i) => (i.lens.kind === "receta" && i.quantity > 1 ? Array.from({ length: i.quantity }, () => ({ ...i, quantity: 1 })) : [i]));
+/** Nombre de cada par dentro del formulario: el primero lleva la clave de la línea y los demás su número. */
+export const pairKey = (lineKey: string, copy: number) => (copy === 1 ? lineKey : `${lineKey}#${copy}`);
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const isUuid = (v: unknown): v is string => typeof v === "string" && UUID.test(v);
 function parseLens(v: unknown): LensChoice | null {

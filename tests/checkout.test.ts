@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { CatalogProduct } from "../src/lib/catalog-types";
 import { fromCount } from "../src/lib/checkout/availability";
-import { applyDemoPayment, decodeDemo } from "../src/lib/checkout/demo";
+import { applyDemoPayment, decodeDemo, demoWaits } from "../src/lib/checkout/demo";
 import { isDemo } from "../src/lib/checkout/mode";
 import { describeOrder } from "../src/lib/checkout/order-view";
 import { cartKey, DEFAULT_EXTRAS, parseCart, priceCart, stockKey, toDbItems, unitPrice } from "../src/lib/checkout/pricing";
@@ -49,7 +49,7 @@ describe("precio mostrado", () => {
 describe("errores y textos", () => {
   it("traduce lo que responde la base", () => {
     expect(checkoutError("total_changed:42000")).toEqual({ code: "total_changed", totalClp: 42000 }); expect(checkoutError("out_of_stock:2")).toEqual({ code: "out_of_stock", position: 2 }); expect(checkoutError("out_of_stock:0")).toEqual({ code: "out_of_stock", position: null });
-    for (const [m, code] of [["rx_required:1", "rx"], ["invalid_rx", "rx"], ["rx_file", "rx_file"], ["rx_storage", "rx_storage"], ["rx_pending", "rx_pending"]]) expect(checkoutError(m).code).toBe(code);
+    for (const [m, code] of [["rx_required:1", "rx"], ["invalid_rx", "rx"], ["rx_file", "rx_file"], ["rx_storage", "rx_storage"], ["rx_pending", "rx_pending"], ["stock_pending", "stock_pending"]]) expect(checkoutError(m).code).toBe(code);
     expect(checkoutError("checkout_closed").code).toBe("closed"); expect(checkoutError("otra cosa").code).toBe("unavailable");
   });
   const base = { status: "pending_payment", payment_state: "sin_pago", cancel_reason: null, total: 42000, refunded: 0, shipping_method: "despacho", needs_prescription: true, has_prescription: true, rx_state: "lista", rx_message: null, total_before_rx: null } as const;
@@ -63,6 +63,13 @@ describe("errores y textos", () => {
     expect(describeOrder({ ...base, rx_state: "otra", rx_message: "Salió borrosa." }).detail).toContain("Salió borrosa.");
     const c = describeOrder({ ...base, rx_state: "confirmada", total: 49000, total_before_rx: 42000 }); expect(c.canPay).toBe(true); expect(c.detail).toContain("$49.000"); expect(c.detail).toContain("$42.000");
     expect(describeOrder({ ...base, status: "cancelled", cancel_reason: "comprador" }).detail).toContain("borramos tu receta");
+  });
+  it("no ofrece pagar un marco sin confirmar, y después sí", () => {
+    expect(describeOrder({ ...base, stock_state: "por_confirmar" })).toMatchObject({ title: "Estamos confirmando tu marco", canPay: false, detail: expect.stringContaining("No se cobró nada") });
+    expect(describeOrder({ ...base, rx_state: "por_revisar", stock_state: "por_confirmar" }).detail).toContain("el marco esté");
+    expect(describeOrder({ ...base, rx_state: "confirmada", stock_state: "por_confirmar" }).canPay).toBe(false);
+    expect(describeOrder({ ...base, stock_state: "confirmado" }).canPay).toBe(true);
+    for (const o of [{ stock_state: "por_confirmar" }, { rx_state: "otra" }] as const) expect(demoWaits({ rx_state: "lista", ...o })).toBe(true); expect(demoWaits({ rx_state: "lista", stock_state: "confirmado" })).toBe(false);
   });
   it("no dice que devolvió dinero que no ha devuelto", () => {
     expect(describeOrder({ ...base, status: "cancelled", payment_state: "aprobado" }).detail).toContain("falta devolverte"); expect(describeOrder({ ...base, status: "cancelled", payment_state: "devuelto", refunded: 42000 }).title).toContain("dinero devuelto");

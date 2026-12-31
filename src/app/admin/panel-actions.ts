@@ -160,6 +160,11 @@ export async function askRx(orderId: string, f: FormData): Promise<Result> {
   return saved(await admin.askRx(orderId, message));
 }
 
+export async function confirmStock(orderId: string): Promise<Result> {
+  const admin = await getStaff();
+  return UUID.test(orderId) ? saved(await admin.confirmStock(orderId)) : { error: "Pedido no válido." };
+}
+
 // ---------- Portada ----------
 export async function saveContentDraft(json: string): Promise<Result> {
   const admin = await getAdmin();

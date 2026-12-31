@@ -8,6 +8,7 @@ import { ContactInput, PhoneInput } from "@/components/contact-input";
 import { REGIONES, type Address } from "@/lib/addresses";
 import type { CheckoutError, ShippingRate } from "@/lib/checkout/types";
 import { focusRx, RxFields, useRx, type RxProblem, type SavedRx } from "@/components/rx-fields";
+import { pairKey } from "@/lib/checkout/pricing";
 import { DEFAULT_RX_LIMITS } from "@/lib/checkout/rx";
 import { clp } from "@/lib/format";
 import { useQuote } from "../carrito/cart-lines";
@@ -19,7 +20,7 @@ const FIELD_TEXT: Record<FieldName, string> = {
 };
 export function errorText(e: CheckoutError): string {
   switch (e.code) {
-    case "total_changed": return `El total cambió a ${clp(e.totalClp)}. Revisa el resumen y, si estás de acuerdo, vuelve a presionar Pagar.`;
+    case "total_changed": return `El total cambió a ${clp(e.totalClp)}. Revisa el resumen y, si estás de acuerdo, envía de nuevo.`;
     case "out_of_stock": return "Uno de los marcos se acaba de agotar. No se cobró nada. Vuelve al carrito para cambiarlo.";
     case "stock_unknown": return "No pudimos confirmar que el marco esté disponible, así que no abrimos el cobro. Inténtalo en unos minutos.";
     case "payment": return "No pudimos abrir Mercado Pago. Tu pedido está guardado y no se cobró nada.";
@@ -32,6 +33,7 @@ export function errorText(e: CheckoutError): string {
     case "rx_file": return "No pudimos leer el archivo de tu receta. Sube otra foto o escríbela.";
     case "rx_storage": return "Ahora no podemos recibir fotos. Escribe tu graduación o mándanos la receta por WhatsApp.";
     case "rx_pending": return "Tu receta todavía está por revisar, así que no abrimos el cobro.";
+    case "stock_pending": return "Todavía no confirmamos que el marco esté, así que no abrimos el cobro.";
     default: return "No pudimos iniciar la compra. No se cobró nada. Inténtalo de nuevo.";
   }
 }
@@ -45,7 +47,8 @@ export function CheckoutForm({ rates, account }: { rates: ShippingRate[]; accoun
   const [invalid, setInvalid] = useState<FieldName | null>(null), [error, setError] = useState<CheckoutError | null>(null), [opening, setOpening] = useState(false);
   const [rxProblem, setRxProblem] = useState<RxProblem | null>(null);
   const priced = quote && !("failed" in quote) ? quote : null;
-  const rx = useRx((priced?.cart.lines ?? []).flatMap((l) => (l.item.lens.kind === "receta" ? [{ key: l.key, title: l.name, detail: [l.color, l.lensLabel].filter(Boolean).join(". "), treatment: l.item.lens.treatment, use: l.item.lens.use }] : [])), priced?.rxLimits ?? DEFAULT_RX_LIMITS, account?.prescriptions ?? []);
+  const rx = useRx((priced?.cart.lines ?? []).flatMap(({ item: { lens, quantity }, ...l }) => (lens.kind !== "receta" ? [] : Array.from({ length: quantity }, (_, n) => (
+    { key: pairKey(l.key, n + 1), title: quantity > 1 ? `${l.name}, par ${n + 1} de ${quantity}` : l.name, detail: [l.color, l.lensLabel].filter(Boolean).join(". "), treatment: lens.treatment, use: lens.use })))), priced?.rxLimits ?? DEFAULT_RX_LIMITS, account?.prescriptions ?? []);
   // Una llave por compra: el doble clic o reenviar el formulario devuelve el mismo pedido.
   const key = useRef<{ for: string; id: string } | null>(null);
 
@@ -56,6 +59,8 @@ export function CheckoutForm({ rates, account }: { rates: ShippingRate[]; accoun
 
   const { cart } = quote, options = rates.filter((r) => r.region === null || r.region === region || r.method === "retiro");
   const rate = options.find((r) => r.id === method) ?? options[0], total = cart.subtotalClp + (rate?.priceClp ?? 0);
+  // Sin saber si el marco está o con la receta por revisar, el pedido se envía y se paga después.
+  const unsure = cart.lines.some((l) => l.availability.state === "sin_dato"), later = rx.review || unsure;
   const pickSaved = (id: string) => { const a = account?.addresses.find((x) => x.id === id) ?? null; setSaved(a); if (a) setRegion(a.region); };
 
   function submit(e: React.FormEvent<HTMLFormElement>) {
@@ -125,18 +130,19 @@ export function CheckoutForm({ rates, account }: { rates: ShippingRate[]; accoun
         <ul className="mt-4 divide-y divide-line border-y border-line">
           {cart.lines.map((l) => <li key={l.key} className="flex justify-between gap-4 py-3 text-sm"><span>{l.item.quantity > 1 && `${l.item.quantity} × `}<strong>{l.name}</strong><span className="block text-muted">{[l.color, l.lensLabel].filter(Boolean).join(". ")}</span></span><span className="whitespace-nowrap">{l.lineClp === null ? "" : clp(l.lineClp)}</span></li>)}
         </ul>
-        <dl className="mt-4 grid grid-cols-[1fr_auto] gap-y-2 text-sm">
+        <dl className="mt-4 grid grid-cols-[1fr_auto] gap-x-4 gap-y-2 text-sm [&_dd]:text-right">
           <dt>Subtotal</dt><dd>{clp(cart.subtotalClp)}</dd><dt>{rate?.method === "retiro" ? "Retiro" : "Envío"}</dt><dd>{rate ? (rate.priceClp ? clp(rate.priceClp) : "Sin costo") : "Por definir"}</dd>
-          <dt className="border-t border-line pt-3 text-lg font-semibold">Total</dt><dd className="border-t border-line pt-3 text-lg font-semibold" aria-live="polite">{clp(total)}</dd>
+          <dt className="border-t border-line pt-3 text-lg font-semibold">{rx.review ? "Total por confirmar" : "Total"}</dt><dd className="border-t border-line pt-3 text-lg font-semibold" aria-live="polite">{clp(total)}</dd>
         </dl>
         {/* La norma pide el aviso antes de pagar, destacado y no más chico que el precio. */}
         <p className="cf-law">{items.some((i) => i.lens.kind === "receta") ? <><strong>Los lentes con tu receta van sin derecho a retracto</strong>, porque se fabrican con tu graduación. La garantía legal de 6 meses corre igual.</> : <><strong>Con derecho a retracto:</strong> tienes 10 días desde que los recibes para arrepentirte, sin uso.</>}</p>
-        {rx.pairs.length > 0 && <p className="mt-4 text-sm text-muted" aria-live="polite">{rx.review ? "Primero revisamos tu receta. Ahora no se cobra nada: te damos el precio y decides si pagas." : "Un profesional revisa tu receta antes de fabricar. Si algo no calza, te escribimos."}</p>}
+        {(later || rx.pairs.length > 0) && <p className="mt-4 text-sm text-muted" aria-live="polite">{rx.review ? `Primero revisamos tu receta${unsure ? " y que el marco esté" : ""}. Ahora no se cobra nada: te damos el precio y decides si pagas.`
+          : unsure ? "Primero confirmamos que el marco esté. Ahora no se cobra nada: te escribimos y pagas desde tu pedido." : "Un profesional revisa tu receta antes de fabricar. Si algo no calza, te escribimos."}</p>}
         <label className="mt-4 flex items-start gap-2 text-sm"><input type="checkbox" name="acepto" required className="mt-1 h-5 w-5 flex-none" {...bad("acepto")} /><span>Acepto que usen mis datos para procesar y entregar esta compra. Leí el <Link href="/privacidad" className="underline">aviso de privacidad</Link> y las <Link href="/condiciones" className="underline">condiciones de venta</Link>.</span></label>{msg("acepto")}
         {error && <p role="alert" className="mt-4 border-l-2 border-olive pl-3 text-sm font-medium">{errorText(error)} {["out_of_stock", "items"].includes(error.code) && <Link href="/carrito" className="underline">Volver al carrito</Link>}</p>}
         {!cart.ready && !error && <p role="alert" className="mt-4 text-sm">Hay algo por corregir en tu carrito. <Link href="/carrito" className="underline">Revísalo</Link>.</p>}
-        <button className="btn mt-5 w-full" disabled={pending || opening || !rate || !cart.ready || !fresh || rx.busy}>{pending || opening ? (rx.review ? "Enviando…" : "Abriendo el pago…") : rx.review ? "Enviar para revisar, sin pagar" : `Pagar ${clp(total)}`}</button>
-        <p className="mt-3 text-xs text-muted">Pagas en Mercado Pago. Aquí no pedimos los datos de tu tarjeta.</p>
+        <button className="btn mt-5 w-full" disabled={pending || opening || !rate || !cart.ready || !fresh || rx.busy}>{pending || opening ? (later ? "Enviando…" : "Abriendo el pago…") : later ? "Enviar pedido, sin pagar" : `Pagar ${clp(total)}`}</button>
+        <p className="mt-3 text-xs text-muted">{later ? "Cuando esté confirmado, pagas en Mercado Pago." : "Pagas en Mercado Pago. Aquí no pedimos los datos de tu tarjeta."}</p>
       </aside>
     </form>
   );

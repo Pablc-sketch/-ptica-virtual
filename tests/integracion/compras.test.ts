@@ -18,11 +18,11 @@ import type { CartItem, CheckoutResult, RxInput, RxValue } from "../../src/lib/c
 import { flushLentia } from "../../src/lib/lentia-store";
 import { syncPayment } from "../../src/lib/store-orders";
 
-const LAST = "10000000-0000-4000-8000-000000000001", SHOP = "10000000-0000-4000-8000-000000000002", FREE = "10000000-0000-4000-8000-000000000003", LENTIA = "10000000-0000-4000-8000-000000000004";
+const LAST = "10000000-0000-4000-8000-000000000001", SHOP = "10000000-0000-4000-8000-000000000002", FREE = "10000000-0000-4000-8000-000000000003", LENTIA = "10000000-0000-4000-8000-000000000004", UNKNOWN = "10000000-0000-4000-8000-000000000005";
 const ADMIN = "00000000-0000-4000-8000-00000000000a", TENANT = "0a000000-0000-4000-8000-000000000001", SECRET = "firma-it";
 const mp = new FakeMercadoPago();
 let mail = 0;
-const line = (productId: string, quantity = 1): CartItem => ({ productId, variantId: null, quantity, lens: productId === SHOP || productId === FREE ? { kind: "sol" } : { kind: "receta", use: "lejos", treatment: "antirreflejo" } });
+const line = (productId: string, quantity = 1): CartItem => ({ productId, variantId: null, quantity, lens: productId === SHOP || productId === FREE || productId === UNKNOWN ? { kind: "sol" } : { kind: "receta", use: "lejos", treatment: "antirreflejo" } });
 const unit = (i: CartItem) => (i.lens.kind === "sol" ? 28000 : 38000);
 const total = (items: CartItem[]) => items.reduce((n, i) => n + unit(i) * i.quantity, 4000);
 const low = (position: number): RxInput => ({ position, consent_version: "it", source: "escrita", od_sph: -1.25, od_cyl: -0.5, od_axis: 90, od_add: null, oi_sph: -1, oi_cyl: null, oi_axis: null, oi_add: null, pd: null, prism: false });
@@ -77,7 +77,7 @@ describe.skipIf(!process.env.COMPRAS_IT)("compra completa: tienda, Mercado Pago 
   });
 
   it("pago aprobado con ocho avisos simultáneos: una venta, una salida de stock y la caja exacta", async () => {
-    const items = [line(LENTIA, 2)], o = opened(await buy(items)), before = await cash(), stock = Number(await lentiaStockOf(2)), id = mp.pay(o.orderId, total(items));
+    const items = [line(LENTIA), line(LENTIA)], o = opened(await buy(items)), before = await cash(), stock = Number(await lentiaStockOf(2)), id = mp.pay(o.orderId, total(items));
     await lentiaSync();
     expect(new Set(await Promise.all(Array.from({ length: 8 }, () => notify(id))))).toEqual(new Set([200]));
     await due(); await flushLentia();
@@ -215,6 +215,21 @@ describe.skipIf(!process.env.COMPRAS_IT)("compra completa: tienda, Mercado Pago 
     expect(JSON.stringify([...mp.preferences.values()].at(-1)!.body)).not.toMatch(/sph|receta/i);
     await notify(mp.pay(o.orderId, 49000)); await lentiaSync(); await due(); await flushLentia();
     expect(await order(o.orderId)).toMatchObject({ status: "paid", total_clp: 49000 }); expect(await one(LENTIA_DB, `select total from public.ventas where id = '${o.orderId}'`)).toBe(49000);
+  });
+
+  it("marco sin stock conocido: no abre cobro ni aparta en Lentia hasta que ventas lo confirma", async () => {
+    const items = [line(LENTIA), line(UNKNOWN)], before = mp.preferences.size, held = () => one(LENTIA_DB, "select count(*) from tienda_interna.reservas"), was = await held();
+    expect((await getAvailability([UNKNOWN])).get(stockKey(UNKNOWN, null))).toBeUndefined(); // la página dice que se confirma
+    const key = crypto.randomUUID(), o = opened(await buy(items, { key })), here = `/pedido/${o.orderId}?t=${o.token}`;
+    expect(o.payUrl).toBe(here); expect(opened(await buy(items, { key })).payUrl).toBe(here); expect(mp.preferences.size).toBe(before); expect(await held()).toBe(was);
+    expect(await storeBackend.retry(o.orderId, o.token)).toEqual({ ok: false, error: { code: "stock_pending" } });
+    expect(await storeBackend.order(o.orderId, o.token)).toMatchObject({ stock_state: "por_confirmar", rx_state: "lista" });
+    const ask = (user: string | null) => client(STORE_DB, { user, down: false }).rpc("admin_confirm_order_stock", { p_order: o.orderId });
+    for (const user of [null, "00000000-0000-4000-8000-00000000000b"]) expect((await ask(user)).error?.code).toBe("42501");
+    expect((await ask("00000000-0000-4000-8000-00000000000d")).error).toBeNull();
+    expect(opened(await storeBackend.retry(o.orderId, o.token)).payUrl).not.toBe(here); expect(mp.preferences.size).toBe(before + 1); expect(Number(await held())).toBe(Number(was) + 1);
+    await notify(mp.pay(o.orderId, total(items))); await lentiaSync(); await due(); await flushLentia();
+    expect(await order(o.orderId)).toMatchObject({ status: "paid", stock_state: "confirmado", total_clp: 70000 }); expect(await one(LENTIA_DB, `select total from public.ventas where id = '${o.orderId}'`)).toBe(70000);
   });
 
   it("la pantalla y la base deciden lo mismo sobre 600 recetas al azar", async () => {

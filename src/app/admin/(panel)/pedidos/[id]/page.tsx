@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { askRx, confirmRx, moveOrder, refundPayment, saveOrderPrivate } from "@/app/admin/panel-actions";
+import { askRx, confirmRx, confirmStock, moveOrder, refundPayment, saveOrderPrivate } from "@/app/admin/panel-actions";
 import { ActionForm } from "@/components/admin/action-form";
 import { code, Loading, PageHead, Panel, Status } from "@/components/admin/ui";
 import { getStaff } from "@/lib/admin";
@@ -11,7 +11,7 @@ import { dateTime } from "@/lib/admin/dates";
 import { allowedMoves, CARRIERS, isCorrection, moveLabel, needsNote, staffMoves, STATUS_LABEL, type OrderStatus } from "@/lib/admin/order-status";
 import type { Order } from "@/lib/admin/types";
 import { REFUND_LABEL, refundable, type OrderMoney } from "@/lib/admin/refunds";
-import { power, RX_LOG_LABEL, RX_REASON_ADMIN, RX_STATE_LABEL, waitsRx, type OrderRx } from "@/lib/admin/order-rx";
+import { power, RX_LOG_LABEL, RX_REASON_ADMIN, RX_STATE_LABEL, waitsRx, waitsStock, type OrderRx } from "@/lib/admin/order-rx";
 import { clp } from "@/lib/format";
 
 export const metadata: Metadata = { title: "Pedido" };
@@ -85,7 +85,7 @@ async function Detail({ params, searchParams }: Pick<PageProps<"/admin/pedidos/[
   const admin = await getStaff(), boss = admin.role === "admin";
   const d = UUID.test(id) ? await admin.order(id) : null;
   if (!d) notFound();
-  const { order: o, events, supplier } = d, moves = (boss ? allowedMoves(o.status) : staffMoves(o.status)).filter((m) => m !== "paid" || o.paidAt || (o.rxState !== "por_revisar" && o.rxState !== "otra")), money = boss && o.paidAt ? await admin.money(o.id) : null, rx = boss && open && o.needsRx ? await admin.orderRx(o.id) : null, margin = orderMargin(o), cost = totalCost(o.costs), s = o.shipTo;
+  const { order: o, events, supplier, lines = [] } = d, moves = (boss ? allowedMoves(o.status) : staffMoves(o.status)).filter((m) => m !== "paid" || o.paidAt || (!waitsStock(o) && o.rxState !== "por_revisar" && o.rxState !== "otra")), money = boss && o.paidAt ? await admin.money(o.id) : null, rx = boss && open && o.needsRx ? await admin.orderRx(o.id) : null, margin = orderMargin(o), cost = totalCost(o.costs), s = o.shipTo;
   const first = moves.find((m) => m !== "cancelled" && m !== "paid" && !isCorrection(o.status, m)), rest = moves.filter((m) => m !== first);
   const phone = o.buyerPhone.replace(/\D/g, "");
   return (
@@ -97,9 +97,15 @@ async function Detail({ params, searchParams }: Pick<PageProps<"/admin/pedidos/[
       {o.needsRx && !waitsRx(o) && o.rxState !== "otra" && !rx && (o.status === "paid" || o.status === "ordered") && <p className="pn-callout">Lleva cristales con receta. {boss ? <Link href={`/admin/pedidos/${o.id}?receta=1#receta`}>Revisa la receta</Link> : "Un administrador debe revisar la receta"} antes de fabricar.</p>}
       <div className="pn-two">
         <div>
+          {waitsStock(o) && <Panel id="marco" title="¿Está el marco?" note={o.paidAt ? "Se pagó sin confirmarlo." : "No se ha cobrado."}>
+            <p>No tiene stock cargado en la tienda ni en Lentia. Búscalo antes de confirmar{o.paidAt ? "" : ": recién ahí podrá pagar"}.</p>
+            <ActionForm action={confirmStock.bind(null, o.id)} label="Sí, está" />
+            <p className="pn-small pn-soft">Si no está, {boss ? "cancela el pedido" : "pide a un administrador que cancele el pedido"}{o.paidAt ? " y devuelve el dinero" : ""}. La tienda no manda avisos sola: escríbele por WhatsApp.</p>
+          </Panel>}
           {rx && <Recipe o={o} rx={rx} />}
+          {lines.length > 1 && <Panel id="lleva" title="Qué lleva"><ul className="pn-sum">{lines.map((l, n) => <li key={n}><div><strong>{l.quantity > 1 ? `${l.quantity} × ` : ""}{l.name}{l.color ? `, ${l.color.toLowerCase()}` : ""}</strong><small>{l.lens}{l.unknownStock ? ". Sin stock cargado" : ""}</small></div><span>{clp(l.totalClp)}</span></li>)}</ul></Panel>}
           <Panel id="sigue" title="Qué sigue">
-            {first ? <Move o={o} to={first} main /> : !rest.length ? <p className="pn-soft">Este pedido está cerrado.</p> : <p className="pn-soft">{o.status === "delivered" ? "El pedido ya se entregó." : waitsRx(o) ? "Revisa la receta y confirma el precio. Después podrá pagar." : "Mercado Pago avisa solo cuando entra el pago."}</p>}
+            {first ? <Move o={o} to={first} main /> : !rest.length ? <p className="pn-soft">Este pedido está cerrado.</p> : <p className="pn-soft">{o.status === "delivered" ? "El pedido ya se entregó." : waitsStock(o) ? "Confirma que el marco está. Después podrá pagar." : waitsRx(o) ? "Revisa la receta y confirma el precio. Después podrá pagar." : "Mercado Pago avisa solo cuando entra el pago."}</p>}
             {rest.length > 0 && <details className="pn-more"><summary>Otros cambios</summary><div className="pn-moves">{rest.map((m) => <Move key={m} o={o} to={m} main={false} />)}</div></details>}
           </Panel>
           {boss && <Panel id="plata" title="Lo que deja este pedido" note="Costos en pesos, tal como los pagas. Se copian al momento del pago; aquí los corriges si algo salió distinto.">

@@ -17,7 +17,7 @@ import { getPayment, isTestAccount, paymentsEnabled } from "@/lib/mercadopago";
 import { getSession } from "@/lib/session";
 import { syncPayment } from "@/lib/store-orders";
 import { createClient } from "@/lib/supabase/server";
-import { cancelOrder, claimOrder, payAgain, simulateReview } from "../actions";
+import { cancelOrder, claimOrder, payAgain, simulateReview, simulateStock } from "../actions";
 import { SendRx } from "../send-rx";
 
 // El enlace lleva la llave del pedido: no se indexa ni se comparte con otros sitios al salir de aquí.
@@ -26,7 +26,7 @@ const WHATSAPP = "https://wa.me/56975512281?text=";
 const NOTICE: Record<string, [string, boolean]> = {
   pago: ["No pudimos abrir Mercado Pago. No se cobró nada; inténtalo de nuevo.", true], agotado: ["El marco se agotó mientras esperaba el pago. No se cobró nada.", true],
   stock: ["No pudimos confirmar que el marco siga disponible, así que no abrimos el cobro. Inténtalo en unos minutos.", true], cerrado: ["El pago en línea no está activo en este momento.", true],
-  error: ["No pudimos completar esa acción. Inténtalo de nuevo.", true], guardado: ["Listo, el pedido quedó en tu cuenta.", false], revision: ["Tu receta todavía está por revisar, así que no abrimos el cobro.", true],
+  error: ["No pudimos completar esa acción. Inténtalo de nuevo.", true], guardado: ["Listo, el pedido quedó en tu cuenta.", false], revision: ["Tu receta todavía está por revisar, así que no abrimos el cobro.", true], marco: ["Todavía no confirmamos que el marco esté, así que no abrimos el cobro.", true],
 };
 const STEPS = ["Pago recibido", "En preparación", "En camino", "Entregado"];
 const day = (v: string | null) => (v ? new Date(v).toLocaleDateString("es-CL", { timeZone: "America/Santiago", day: "numeric", month: "long" }) : "");
@@ -61,7 +61,9 @@ async function Prescription({ o, token }: { o: OrderView; token: string }) {
 /** Vista de prueba: lo que haría administración en el panel. */
 function DemoReview({ o, token }: { o: OrderView; token: string }) {
   const go = (extra: number | null, label: string) => <form action={simulateReview.bind(null, o.id, token, extra)}><SubmitButton busy="Un momento…" className="btn btn-ghost w-full">{label}</SubmitButton></form>;
-  return <section className="box mt-8 max-w-md"><h2 className="text-xl">Prueba: revisa como si fueras la óptica</h2><div className="mt-3 grid gap-2">{go(0, "Confirmar el mismo precio")}{go(7000, `Subir ${clp(7000)} por par`)}{go(null, "Pedir otra receta")}</div></section>;
+  return <section className="box mt-8 max-w-md"><h2 className="text-xl">Prueba: revisa como si fueras la óptica</h2><div className="mt-3 grid gap-2">
+    {o.stock_state === "por_confirmar" && <form action={simulateStock.bind(null, o.id, token)}><SubmitButton busy="Un momento…" className="btn btn-ghost w-full">Confirmar que el marco está</SubmitButton></form>}
+    {o.rx_state === "por_revisar" && <>{go(0, "Confirmar el mismo precio")}{go(7000, `Subir ${clp(7000)} por par`)}{go(null, "Pedir otra receta")}</>}</div></section>;
 }
 
 async function Claim({ o, token }: { o: OrderView; token: string }) {
@@ -75,7 +77,7 @@ async function Pedido({ params, searchParams }: PageProps<"/pedido/[id]">) {
   const { id } = await params, q = await searchParams, one = (k: string) => (typeof q[k] === "string" ? (q[k] as string) : ""), token = one("t");
   const o = isUuid(id) && /^[0-9a-f]{20,64}$/.test(token) ? await load(id, token, one("payment_id") || one("collection_id")) : null;
   if (!o) return <div role="alert" className="max-w-xl"><h1 className="text-4xl">No encontramos ese pedido</h1><p className="mt-3 text-muted">Revisa que el enlace esté completo. También puedes buscarlo en los pedidos guardados en este equipo.</p><Link href="/pedido" className="btn mt-5">Mis pedidos</Link></div>;
-  const s = describeOrder(o), step = orderStep(o), unpaid = o.status === "pending_payment" || o.status === "rejected", ref = id.slice(0, 8).toUpperCase(), notice = NOTICE[one("aviso")], paid = step >= 0;
+  const s = describeOrder(o), step = orderStep(o), unpaid = o.status === "pending_payment" || o.status === "rejected", ref = id.slice(0, 8).toUpperCase(), notice = NOTICE[one("aviso")], paid = step >= 0, waits = o.rx_state === "por_revisar" || o.stock_state === "por_confirmar";
   return (
     <div className="grid gap-10 pb-16 lg:grid-cols-[1.4fr_1fr]">
       <div className="min-w-0">
@@ -85,7 +87,7 @@ async function Pedido({ params, searchParams }: PageProps<"/pedido/[id]">) {
         {notice && <p role={notice[1] ? "alert" : "status"} className="mt-4 border-l-2 border-olive pl-3 text-sm font-medium">{notice[0]}</p>}
         <div className="mt-5 flex flex-wrap items-end gap-3">
           {s.canPay && <form action={payAgain.bind(null, id, token)}><SubmitButton busy="Abriendo el pago…">Pagar {clp(o.total)}</SubmitButton></form>}
-          {(s.canRefresh || o.rx_state === "por_revisar") && !isDemo() && <RefreshOrder />}
+          {(s.canRefresh || waits) && !isDemo() && <RefreshOrder />}
         </div>
         {paid && <ol className="mt-8 grid gap-3 border-t border-line pt-6 sm:grid-cols-4" aria-label="Avance del pedido">
           {STEPS.map((x, i) => <li key={x} aria-current={i === step ? "step" : undefined} className={`border-t-2 pt-2 text-sm ${i <= step ? "border-olive" : "border-line text-muted"}`}>
@@ -93,7 +95,7 @@ async function Pedido({ params, searchParams }: PageProps<"/pedido/[id]">) {
         </ol>}
         {(o.carrier || o.tracking) && <p className="mt-5">Envío por <strong>{o.carrier ?? "transporte"}</strong>{o.tracking && <>, código <strong className="select-all">{o.tracking}</strong></>}.</p>}
         {((unpaid && o.rx_state === "otra") || (o.status === "paid" && o.needs_prescription && !o.has_prescription)) && <Prescription o={o} token={token} />}
-        {isDemo() && unpaid && o.rx_state === "por_revisar" && <DemoReview o={o} token={token} />}
+        {isDemo() && unpaid && waits && <DemoReview o={o} token={token} />}
         {paid && o.has_prescription && step < 2 && <p className="mt-6 text-sm">Ya tenemos tu receta para este pedido.</p>}
         {!isDemo() && <Claim o={o} token={token} />}
         {unpaid && o.payment_state !== "pendiente" && <details className="mt-6 text-sm"><summary className="cursor-pointer underline">Ya no lo quiero</summary><form action={cancelOrder.bind(null, id, token)} className="mt-3"><p className="mb-3">Cancelamos el pedido{o.needs_prescription && " y borramos tu receta"}. No se cobra nada.</p><SubmitButton busy="Cancelando…" className="btn btn-ghost">Cancelar pedido</SubmitButton></form></details>}
